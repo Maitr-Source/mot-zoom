@@ -1,0 +1,340 @@
+# Spécification mathématique — jeu des mots
+
+**Statut.** Spécification du problème, indépendante de toute implémentation. Elle fixe le contrat que devront respecter l'algorithme de référence, les preuves et, séparément, l'implémentation Python. Elle n'est pas encore validée humainement et ne constitue pas une preuve.
+
+**Portée.** Ce document définit les mots, le dictionnaire, la normalisation, les deux opérations, les chemins admissibles, la longueur et l'optimalité. Il ne définit aucun algorithme et n'affirme rien sur les performances. Les décisions D1–D5 de la section 7 sont celles retenues pour cette itération ; les points non tranchés sont signalés dans `docs/audit.md`.
+
+---
+
+## 1. Notations
+
+- `ℕ = {0, 1, 2, …}`.
+- `Σ = {a, b, …, z}` est l'alphabet de 26 lettres minuscules non accentuées.
+- `Σ*` est l'ensemble des séquences finies d'éléments de `Σ`, y compris la séquence vide `ε`.
+- Un **mot** est un élément de `Σ*`. On note `|w|` sa longueur et `w_i` son caractère d'indice `i`, pour `0 ≤ i < |w|`. Les indices sont numérotés à partir de 0.
+- Pour `a, b ∈ Σ*`, `a · b` désigne la concaténation et `a ⊑ b` signifie que `a` est un préfixe de `b`.
+- Un mot est distinct d'une **graphie brute** (chaîne Unicode quelconque) : la normalisation de la section 2 fait le passage de l'une à l'autre.
+- Deux mots sont égaux s'ils ont la même longueur et les mêmes caractères aux mêmes positions.
+
+> Convention d'entrée (hors règles du jeu). Le découpage d'un fichier en lignes et le retrait des espaces de bord d'un argument de ligne de commande sont des opérations d'analyse d'entrée. Le modèle mathématique reçoit un **token** déjà délimité, puis applique la normalisation. Cette convention doit être confirmée ; elle ne fait pas partie de la relation de transition.
+
+---
+
+## 2. Normalisation et alphabet
+
+### 2.1 Normalisation
+
+Soit `Raw` l'ensemble des chaînes Unicode. On définit une fonction partielle
+
+```text
+ν : Raw ⇀ Σ*
+```
+
+par l'algorithme suivant, appliqué à une graphie brute `r` :
+
+1. passer `r` en minuscules ;
+2. appliquer la décomposition canonique Unicode **NFD** ;
+3. supprimer tous les caractères de catégorie Unicode `Mn` (marques non espacées) ;
+4. si le résultat contient un caractère hors de `Σ`, la normalisation échoue (`ν(r)` est indéfini) ;
+5. sinon, le résultat est `ν(r) ∈ Σ*`.
+
+La longueur minimale n'intervient pas dans `ν` : elle est vérifiée séparément (section 3).
+
+**Conséquences.**
+
+- `ν("Élève") = "eleve"`, `ν("eleve") = "eleve"` : deux graphies qui ne diffèrent que par les accents (et/ou la casse) désignent le même mot. C'est la décision D2.
+- `ν("ç") = "c"` : la cédille est une marque combinante.
+- `ν("cœur")` est **indéfini**, car `œ` n'est pas décomposé en `oe` par NFD et n'appartient pas à `Σ`. De même pour `æ`, `ß`, `ø`, les apostrophes, les traits d'union, les chiffres et les espaces. Une translittération de ces caractères serait une règle supplémentaire, qui n'est pas retenue ici.
+- La normalisation dépend de la version d'Unicode utilisée par l'implémentation. Le modèle Lean travaille directement dans `Σ*` ; la conformité de `ν` à une version donnée est un point de test et de documentation, pas un théorème sur Unicode.
+
+### 2.2 Alphabet
+
+L'alphabet du jeu est exactement `Σ = {a, …, z}`. Aucun mot du jeu ne contient d'accent, de majuscule, de chiffre, d'espace, d'apostrophe, de trait d'union, de ligature ou de ponctuation.
+
+Un **mot normalisé admissible** pour un paramètre `m ∈ ℕ`, `m ≥ 1`, est un mot `w ∈ Σ*` tel que `|w| ≥ m`. La valeur par défaut est `m = 2` ; elle est paramétrable (D2), mais le dictionnaire fourni est construit pour `m = 2`. L'intervalle exact autorisé pour `m` reste à valider.
+
+---
+
+## 3. Dictionnaire
+
+Pour `m ∈ ℕ`, `m ≥ 1`, le dictionnaire `D_m` est un ensemble fini de mots :
+
+```text
+D_m ⊆ { w ∈ Σ* : |w| ≥ m }.
+```
+
+C'est un **ensemble** : un mot y figure au plus une fois. Il n'y a pas de multiplicité, pas d'ordre, pas de doublon sémantique.
+
+Selon D5, `D_m` est construit à partir de Lexique 3.83 (fréquences films + livres), en ne retenant que les entrées non capitalisées de la source, avec un seuil de fréquence cumulée `≥ 0,1` par million et une longueur `≥ 2`. Les graphies retenues sont normalisées par `ν` ; une entrée dont `ν` est indéfini, ou dont la longueur normalisée est inférieure à `m`, est exclue. Pour `m = 2`, le fichier fourni contient **85 574 mots**.
+
+**Hypothèses.**
+
+- `D_m` est fini et non vide pour la valeur `m = 2` utilisée ici.
+- Toute preuve qui dépend de la cardinalité, de la longueur maximale ou de la structure de `D_m` doit prendre ces propriétés comme hypothèses explicites, ou les vérifier sur les données.
+- Le fait que le fichier contienne 85 574 mots est une propriété des données, pas une conséquence des règles du jeu.
+- La provenance et le filtre exacts de D5 doivent être figés ; une modification du dictionnaire change l'instance du problème.
+
+Le dictionnaire du modèle est `D_m`. Dans la suite, on écrit `D` pour `D_m` lorsque `m` est fixé.
+
+---
+
+## 4. Opérations et relation de transition
+
+### 4.1 Suppression d'une lettre
+
+Pour `a ∈ Σ*` et `0 ≤ i < |a|`, on définit `del(a, i) ∈ Σ*` comme la séquence de longueur `|a| - 1` obtenue en retirant le caractère d'indice `i` :
+
+```text
+del(a, i)_k = a_k        si k < i,
+del(a, i)_k = a_{k+1}    si k ≥ i.
+```
+
+La **relation de suppression pure** est
+
+```text
+SupOp(a, b)  ⇔  ∃ i, 0 ≤ i < |a|,  b = del(a, i).
+```
+
+- `SupOp(a, b)` implique `|b| = |a| - 1`.
+- Si `a` contient des lettres répétées, plusieurs indices `i` peuvent produire le même `b`. La relation est existentielle : cela ne crée pas plusieurs transitions, seulement plusieurs témoins.
+
+### 4.2 Interversion de deux lettres
+
+Pour `a ∈ Σ*` et `0 ≤ i < j < |a|`, on définit `swp(a, i, j) ∈ Σ*` comme le mot de même longueur obtenu en échangeant les caractères d'indices `i` et `j` :
+
+```text
+swp(a, i, j)_i = a_j,
+swp(a, i, j)_j = a_i,
+swp(a, i, j)_k = a_k   pour k ∉ {i, j}.
+```
+
+La **relation d'interversion pure** est
+
+```text
+IntOp(a, b)  ⇔  ∃ i, j, 0 ≤ i < j < |a|,
+                a_i ≠ a_j  et  b = swp(a, i, j).
+```
+
+- La condition `a_i ≠ a_j` est la décision D3 : échanger deux lettres identiques ne constitue pas une transition. Sans elle, on aurait `b = a`, c'est-à-dire une boucle sur soi-même.
+- `IntOp(a, b)` implique `|b| = |a|` et `b ≠ a`.
+- `IntOp` est symétrique : `IntOp(a, b) ⇔ IntOp(b, a)`.
+- Si `a` contient des lettres répétées, plusieurs paires `(i, j)` peuvent produire le même `b` ; la relation reste existentielle.
+
+### 4.3 Relation de transition
+
+Pour un dictionnaire `D = D_m` et une longueur minimale `m`, la **relation de transition** est
+
+```text
+T_{D,m}(a, b)  ⇔  ( SupOp(a, b) ∨ IntOp(a, b) )
+                  ∧ b ∈ D
+                  ∧ |b| ≥ m.
+```
+
+Autrement dit : une seule opération est appliquée, et le mot obtenu doit être un mot du dictionnaire respectant la longueur minimale. La condition `|b| ≥ m` est redondante avec `b ∈ D` (section 3), mais elle est conservée pour rendre la règle explicite.
+
+**Propriétés élémentaires.**
+
+1. **Une seule opération.** `SupOp` et `IntOp` sont incompatibles, car elles imposent des longueurs différentes (`|a| - 1` contre `|a|`). Une transition n'est donc jamais la composition de deux opérations.
+2. **Longueur non croissante.** `T(a, b)` implique `|b| ≤ |a|`, avec égalité si et seulement si l'opération est une interversion.
+3. **Irréflexivité.** `T(a, a)` est faux : une suppression change la longueur, et une interversion avec `a_i ≠ a_j` change le mot.
+4. **Source non contrainte.** `T(a, b)` ne demande pas `a ∈ D`. Cette asymétrie est nécessaire pour le mot de départ (D1). Pour tous les mots d'un chemin autres que le premier, l'appartenance à `D` résultera de la définition du chemin.
+5. **Cible contrainte.** Tout mot atteint par une transition appartient à `D`.
+
+---
+
+## 5. Chemins et chemins admissibles
+
+### 5.1 Définitions
+
+Soit un mot de départ `s ∈ Σ*` et `m` la longueur minimale.
+
+Un **chemin** est une suite finie non vide de mots
+
+```text
+p = (p_0, p_1, …, p_k),   k ≥ 0,   p_i ∈ Σ*.
+```
+
+Sa **longueur** est le nombre de mots :
+
+```text
+ℓ(p) = k + 1,
+```
+
+et son nombre d'**opérations** est `k`. Maximiser `ℓ(p)` ou maximiser le nombre d'opérations est équivalent (décalage de 1).
+
+Le chemin `p` est **admissible** pour `(s, D, m)` si et seulement si :
+
+1. `p_0 = s` ;
+2. `p_i ∈ D` pour tout `i ∈ {1, …, k}` ;
+3. `T_{D,m}(p_{i-1}, p_i)` pour tout `i ∈ {1, …, k}` ;
+4. les mots sont deux à deux distincts : `i ≠ j ⇒ p_i ≠ p_j` ;
+5. `|p_i| ≥ m` pour tout `i ∈ {0, …, k}`.
+
+La condition 5 est une hypothèse sur le départ et une conséquence du dictionnaire pour les autres mots. La condition 4 interdit toute répétition, y compris un retour à un mot déjà visité par une interversion.
+
+**Domaine des instances.** On ne considère que les départs `s ∈ Σ*` avec `|s| ≥ m`. Un départ dont la normalisation est indéfinie, ou dont la longueur est strictement inférieure à `m`, est hors du domaine : le problème est rejeté (ou signalé), et aucune suite n'est revendiquée. Ce point devra être confirmé pour la CLI (voir l'audit).
+
+### 5.2 Variante stricte
+
+L'option `--strict` de D1 remplace la condition 2 par :
+
+```text
+2'. p_i ∈ D pour tout i ∈ {0, …, k},
+```
+
+c'est-à-dire que le mot de départ doit lui aussi appartenir à `D`. Toutes les autres conditions sont inchangées. La variante est une **restriction** de l'ensemble des chemins admissibles : tout chemin strictement admissible est admissible.
+
+### 5.3 Existence et finitude
+
+Pour tout `s ∈ Σ*` avec `|s| ≥ m`, le chemin `(s)` est admissible : il n'a aucune transition à vérifier et `s` est bien défini. L'ensemble des chemins admissibles n'est donc pas vide.
+
+Il est fini. En effet, le long d'un chemin, les longueurs ne croissent jamais (§4.3, propriété 2), et les mots `p_1, …, p_k` sont des éléments distincts de `D`, donc `k ≤ |D|`. Ainsi :
+
+```text
+ℓ(p) = k + 1 ≤ |D| + 1.
+```
+
+Comme `p_0 = s` et `p_i ∈ D` pour `i ≥ 1`, un chemin admissible est une suite de mots pris dans l'ensemble fini `{s} ∪ D`, de longueur bornée. L'ensemble des chemins admissibles est donc fini.
+
+### 5.4 Exemples de lecture
+
+Ces exemples utilisent de petits dictionnaires abstraits ; ils illustrent les définitions, pas le dictionnaire français.
+
+1. **Suppression et témoins multiples.** Soit `D = {ab}` et `s = aab`. Les indices `0` et `1` donnent tous deux `del(aab, 0) = del(aab, 1) = ab`. Il y a une seule transition `T(aab, ab)`, pas deux.
+2. **Interversion et lettres identiques.** Soit `D = {aba}` et `s = aab`. Échanger les positions `1` et `2` (`a` et `b`, distinctes) donne `aba`, donc `T(aab, aba)` est vraie. Échanger les positions `0` et `1` (`a` et `a`, identiques) redonne `aab` : ce n'est pas une transition (D3).
+3. **Cible hors dictionnaire.** Avec `D = {ab}`, `T(abc, ac)` est faux si `ac ∉ D`, même si `ac` s'obtient bien en supprimant `b`.
+4. **Départ hors dictionnaire.** Avec `D = {bcde, abcd, abc, ab}` et `s = abcde ∉ D`, le chemin `(abcde, bcde)` est admissible et **maximal** (aucune extension), mais il est plus court que `(abcde, abcd, abc, ab)`, qui est **maximum**. C'est l'illustration de la distinction de la section 6.
+5. **Départage.** Avec `D = {ab, ac}` et `s = abc`, les deux chemins `(abc, ab)` et `(abc, ac)` sont optimaux (longueur 2, mot final de longueur 2). Le deuxième critère de D4 départage : le tuple minimal est `(abc, ab)`.
+
+---
+
+## 6. Objectif d'optimisation
+
+### 6.1 Maximum et optimalité
+
+Pour `s ∈ Σ*`, `|s| ≥ m`, soit `P(s, D, m)` l'ensemble des chemins admissibles. On pose
+
+```text
+ℓ*(s, D, m) = max { ℓ(p) : p ∈ P(s, D, m) }.
+```
+
+Ce maximum existe : `P` est fini et non vide (§5.3). Un chemin `p*` est **optimal** si
+
+```text
+p* ∈ P(s, D, m)   et   ℓ(p*) = ℓ*(s, D, m).
+```
+
+Un chemin est **maximal** si aucune extension immédiate n'est possible : il n'existe pas de mot `v` tel que `p ⌢ (v)` soit encore admissible. Un chemin maximal n'est pas nécessairement optimal : l'exemple 4 de §5.4 montre un chemin maximal de longueur 2 et un chemin optimal de longueur 4.
+
+La spécification exige le **maximum**, pas seulement un chemin maximal. Un algorithme qui s'arrête au premier chemin sans successeur ne satisfait pas, en général, cette exigence.
+
+### 6.2 Départage des ex æquo (D4)
+
+Parmi les chemins optimaux, D4 impose deux critères successifs :
+
+1. **Mot final le plus court** : minimiser `|p_k|`.
+2. **Suite lexicographiquement croissante** : minimiser le tuple `(p_0, p_1, …, p_k)` au sens de l'ordre lexicographique.
+
+On définit l'ordre sur les mots `Σ*` par l'ordre lexicographique usuel : on compare les caractères au premier indice où les mots diffèrent (ordre `a < b < … < z`) ; si l'un est un préfixe propre de l'autre, le plus court est le plus petit. L'ordre sur les tuples de même longueur est l'ordre lexicographique produit : on compare la première coordonnée où les tuples diffèrent, et un tuple plus court n'intervient pas ici puisque tous les chemins optimaux ont la même longueur `ℓ*`, donc le même nombre `k` de coordonnées.
+
+Formellement, on commence par la longueur finale minimale parmi les chemins optimaux :
+
+```text
+m_fin(s, D, m) = min { |p_k| : p ∈ P(s, D, m), ℓ(p) = ℓ*(s, D, m) } ,
+```
+
+puis l'ensemble des résultats retenus est
+
+```text
+O(s, D, m) = { p ∈ P(s, D, m) : ℓ(p) = ℓ*(s, D, m)
+                                  et |p_k| = m_fin(s, D, m) } ,
+```
+
+et le résultat est l'unique élément de `O` minimisant le tuple `(p_0, …, p_k)`.
+
+**Proposition (unicité).** Le résultat est unique. Deux chemins optimaux distincts ont le même nombre de coordonnées ; l'ordre lexicographique sur les tuples est total, donc il existe un plus petit tuple et un seul.
+
+**Lecture de D4.** D4 dit « suite lexicographiquement croissante (comparaison de tuples) ». La présente spécification l'interprète comme : **le plus petit tuple l'emporte**. Cette lecture doit être confirmée, car l'implémentation auditée maximise au contraire le tuple (voir `docs/audit.md`). Si l'intention était de retenir le plus grand tuple, seule la direction du deuxième critère change ; les définitions de chemin et d'optimalité restent identiques.
+
+**Remarque.** Le critère « mot final le plus court » est secondaire : il ne s'applique qu'après avoir fixé la longueur maximale `ℓ*`. Il ne faut pas le confondre avec un objectif de minimisation de la longueur du chemin.
+
+---
+
+## 7. Décisions retenues pour cette itération
+
+Les décisions suivantes sont reproduites telles quelles. Elles ne sont pas modifiées par les définitions ci-dessus ; elles en fixent les choix.
+
+**D1.**
+> Le mot de départ n'a pas besoin d'appartenir au dictionnaire ; tous les mots suivants doivent y appartenir. Une option `--strict` permettra de l'exiger.
+
+**D2.**
+> Normalisation : minuscules, accents supprimés via NFD, alphabet a-z uniquement, longueur minimale 2 (paramétrable). Deux graphies ne différant que par les accents sont le même mot.
+
+**D3.**
+> Interversion = transposition de deux positions distinctes. Échanger deux lettres identiques ne constitue pas une transition (a = b n'est pas une transition).
+
+**D4.**
+> Objectif : maximiser `len(chemin)`. Départage des ex æquo : (a) mot final le plus court, puis (b) suite lexicographiquement croissante (comparaison de tuples).
+
+**D5.**
+> Dictionnaire : Lexique 3.83 (fréquences films+livres), entrées non capitalisées seulement, seuil de fréquence cumulée ≥ 0,1 par million, longueur ≥ 2 → 85 574 mots.
+
+### 7.1 Conséquences formelles
+
+| Décision | Traduction dans ce document |
+|---|---|
+| D1 | Condition 2 de §5.1 : `p_i ∈ D` seulement pour `i ≥ 1` ; variante `--strict` en §5.2. Le départ reste soumis à `Σ*` et à une longueur au moins égale à `m`. |
+| D2 | Normalisation `ν` en §2.1 ; alphabet `Σ` en §2.2 ; longueur minimale `m` en §3 ; équivalence des graphies accentuées. |
+| D3 | Condition `a_i ≠ a_j` dans `IntOp` en §4.2. |
+| D4 | Maximisation de `ℓ` en §6.1 ; départage en §6.2. |
+| D5 | Construction de `D_m` en §3 ; `D_2` contient 85 574 mots. |
+
+Les points suivants ne sont **pas** tranchés par D1–D5 et restent à valider : alphabet du mot de départ, comportement à `|s| = m`, validation de `--min`, traitement des ligatures et caractères hors `a-z`, direction exacte du départage lexicographique, politique de budget, sémantique exacte de `--arbre`, et niveau de garantie de l'implémentation Python. La liste détaillée figure dans `docs/audit.md`, section 6.
+
+---
+
+## 8. Hypothèses, limites et non-garanties
+
+1. **Domaine.** `s ∈ Σ*`, `|s| ≥ m` ; `D = D_m` est fini et non vide pour `m = 2`. Un départ de longueur inférieure à `m` est hors domaine. Un dictionnaire infini ou modifié en cours d'exécution sort du cadre.
+2. **Dictionnaire.** Le contenu exact de `D` est celui de D5 ; les propriétés structurelles (cardinalité, longueur maximale, composantes d'interversion) sont des propriétés des données, à vérifier et à documenter, pas des théorèmes généraux.
+3. **Normalisation.** `ν` dépend d'Unicode et de la version de Python. Le modèle Lean raisonne directement sur des listes de caractères, sans normalisation ; la correspondance entre les deux est une obligation de test et de documentation séparée.
+4. **Existence.** Le maximum `ℓ*` existe grâce à la finitude de `D` et à la décroissance des longueurs le long d'une transition. Aucune hypothèse de connexité du graphe n'est nécessaire.
+5. **Complexité.** La spécification ne dit rien du temps de calcul. L'énumération exhaustive peut être exponentielle ; c'est un sujet d'analyse algorithmique, pas une règle du jeu.
+6. **Implémentation.** Aucune implémentation Python n'est certifiée par ce document. La version auditée diverge au moins sur le départage et sur l'arrêt à la longueur minimale ; elle utilise des budgets qui peuvent tronquer la recherche. Ces écarts sont décrits dans `docs/audit.md` et devront être corrigés ou explicitement acceptés avant toute revendication de conformité.
+7. **Tie-break.** L'interprétation de D4 comme « plus petit tuple » doit être confirmée. Si elle change, seules les définitions de §6.2 changent ; les sections 1 à 5 restent valables.
+8. **Portée de la preuve.** Même une preuve Lean de l'algorithme de référence ne prouverait pas, à elle seule, que le fichier Python exécute cet algorithme. La liaison Python ↔ spécification est un travail distinct (Jalon 6).
+
+---
+
+## 9. Exigences et couverture prévue
+
+Le tableau indique **où** chaque exigence est vérifiée et **ce qui l'est réellement** au 13/12/2026. Lean **4.36.0** et Mathlib **v4.36.0** sont installés et les preuves vivent dans `lean/` (voir `docs/lean.md`). La colonne « État » distingue quatre statuts : *prouvé (Lean)* (théorème machine-vérifié sur le **modèle formel**), *testé* (des tests exécutés couvrent les cas listés, sans valeur de preuve universelle), *argument papier* (raisonnement non machine-vérifié), *non couvert* (rien ne l'établit, à ne jamais présenter comme vérifié).
+
+> **Attention.** « Prouvé (Lean) » porte sur le modèle de `lean/Mots/*.lean`, jamais sur le fichier `mots.py`. La correspondance Python ↔ spécification reste **non couverte** (R21), et la normalisation Unicode ainsi que le dictionnaire réel ne sont pas formalisés (R1-R5). L'exécutable `mots_verifie` (Niveau B partiel) exécute le moteur prouvé `Mots.best`, mais son I/O et son interface ne sont pas prouvés. Voir `docs/lean.md`, section « Ce qui n'est pas prouvé ».
+
+| # | Exigence | Vérification prévue | État au 13/12/2026 |
+|---|---|---|---|
+| R1 | Normalisation : minuscules, NFD, suppression des accents | test (Unicode réel) + preuve Lean (modèle abstrait) | testé (`tests/test_normalisation.py`) ; **non formalisé** (Lean postule des mots sur `Char`) |
+| R2 | Alphabet `a-z` uniquement ; rejet des caractères hors alphabet | test + preuve Lean | testé (idem) ; **non couvert par Lean** |
+| R3 | Longueur minimale `m`, avec `m = 2` par défaut | test + preuve Lean | testé (idem + `test_paths.py`) ; **prouvé (Lean)** au niveau de `Step` (`m ≤ b.length`) |
+| R4 | Deux graphies ne différant que par les accents = même mot | test + preuve Lean (sur le modèle normalisé) | testé (idem) ; **non formalisé** |
+| R5 | Construction de `D` selon D5 (source, filtre, 85 574 mots) | test de données | reconstruction reproductible, même SHA-256 ; **non prouvé** |
+| R6 | Finitude de `D` | preuve Lean (hypothèse explicite) | **prouvé (Lean)** : `D : Finset Word` est fini par type ; la finitude du fichier réel est une hypothèse de données |
+| R7 | Suppression = retrait d'exactement une lettre | test + preuve Lean | testé (`test_transitions.py`) ; **prouvé (Lean)** (`SupOp`, `isDel_iff`) |
+| R8 | Interversion = échange de deux positions distinctes, lettres distinctes (D3) | test + preuve Lean | testé (idem) ; **prouvé (Lean)** (`IntOp`, `isSwp_iff`) |
+| R9 | Une seule opération par transition | test + preuve Lean | testé (idem) ; **prouvé (Lean)** (`Step`, `stepB_iff`) |
+| R10 | Cible d'une transition dans `D` et de longueur `≥ m` | test + preuve Lean | testé (idem) ; **prouvé (Lean)** (`Step`, `stepB_iff`) |
+| R11 | Départ hors `D` autorisé (D1) | test + preuve Lean (théorème avec hypothèse) | testé (`test_paths.py`, `test_reference_comparison.py`) ; **prouvé (Lean)** (`optimal` n'exige pas `start ∈ D`) |
+| R12 | Variante `--strict` : départ dans `D` | test + preuve Lean | testé (`test_verifier_suite.py`) et vérifié à la main sur la CLI ; **non couvert par Lean** |
+| R13 | Chemin non vide et premier mot = départ | test + preuve Lean | testé (plusieurs fichiers) ; **prouvé (Lean)** (`PathFrom`, `Reach.head`) |
+| R14 | Absence de répétition dans un chemin | test + preuve Lean | testé (plusieurs fichiers) ; **prouvé (Lean)** (`Reach.nodup`) |
+| R15 | Longueurs `≥ m` le long du chemin | test + preuve Lean | testé (`test_paths.py`, `test_transitions.py`) ; **prouvé (Lean)** (`Reach.length_ge`) |
+| R16 | Terminaison de l'algorithme de référence | preuve Lean | **prouvé (Lean)** : `best` est structurellement récursif sur le carburant ; `optimal` s'applique avec `fuel = \|insert start D\| - 1` |
+| R17 | Optimalité : maximum de longueur, pas seulement chemin maximal | preuve Lean | testé vs oracle + `crosscheck_real_dict.py` (longueurs 4–6 exhaustives) ; **prouvé (Lean)** (`optimal`, `optimal_longest`) |
+| R18 | Départage D4 (mot final le plus court, puis tuple minimal) | test + preuve Lean | testé vs oracle ; **prouvé (Lean)** (`Better`, `Ge`, `best_dominates`) |
+| R19 | Suffisance de l'état « mot courant » pour la mémoïsation | preuve Lean + test | argument papier (`docs/algorithm-analysis.md` §2) ; l'algorithme vérifié n'utilise **aucune** mémoïsation, donc n'en dépend pas |
+| R20 | Budgets de l'implémentation et résultats tronqués | non couvert (documenté dans l'audit) | aucun budget dans le calcul ; `--arbre` signale sa troncature ; **non couvert par Lean** |
+| R21 | Correspondance entre l'implémentation Python et cette spécification | non couvert (au mieux Niveau A du plan) | **non couvert** : la preuve Lean ne certifie pas `mots.py` |
+| R22 | Conformité de `mots_v1.py` au départage D4 | test | divergence démontrée (`tests/find_counterexample_v1.py`), non corrigée dans l'archive |
+| R23 | Déterminisme et reproductibilité des sorties | test | testé (tri des successeurs, mémoïsation) ; **non prouvé** |
+| R24 | Complexité et performance | non couvert (hors spécification) | coût observé documenté (`scan_all_words.py`) ; **non prouvé** |

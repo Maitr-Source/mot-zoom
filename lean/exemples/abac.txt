@@ -1,0 +1,4 @@
+aabc
+abac
+baac
+baca
