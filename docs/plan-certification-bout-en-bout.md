@@ -25,7 +25,8 @@ Prérequis bloquant de tout le reste.
 
 - [ ] Validation humaine de `docs/specification.md` §10 par un
   relecteur distinct de l'auteur ; signature datée et hash du document
-  consignés.
+  consignés. **En attente (action utilisateur — non réalisable par une
+  session automatisée).**
 - [x] Porte automatisée d'axiomes branchée en CI
   (`tools/check_axioms.py`, commit `084653b`) ; **reste à pousser**
   (SSH de la session d'exécution sans clé : `Permission denied
@@ -45,8 +46,15 @@ Prérequis bloquant de tout le reste.
   par SHA, elan révision+SHA-256, runner, Python 3.12.7).
 - [ ] Vérification SHA-256 de la distribution Lean téléchargée
   (aujourd'hui seul elan est hash-vérifié en CI).
+- [x] Manifeste de release (`tools/release_manifest.py`,
+  `docs/release-manifest.json` : hashes du binaire, du dictionnaire,
+  toolchain, révision Mathlib, `git_head`).
 - [ ] Double build propre indépendant, comparaison des hashes du
-  binaire et des `.olean`.
+  binaire et des `.olean`. **Tenté : trois relinks successifs ont
+  donné trois hashes différents (`50e0…`, `f3c3…`, `3c61…`) — le
+  binaire n'est pas bit-reproductible dans cet environnement ; reste
+  à investiguer (flags déterministes/cause), l'épinglage ne vaut que
+  pour l'artefact distribué.**
 - [ ] Reconstruction Mathlib depuis les sources pour la release
   (repli documenté : cache + porte d'axiomes, `docs/tcb.md` §2.3).
 - [ ] Signature des artefacts de release et manifeste unique
@@ -63,9 +71,12 @@ Plus gros chantier formel. Réduire `Main.lean` à un noyau pur prouvé
   égalité à `parseDict` (contrats `parseDict_subset_sigma` déjà
   prouvés) ; alignement du contrat sur les octets invalides (Phase 10).
 - [ ] `showWord`/format numéroté : inversion sans ambiguïté.
-- [ ] Dans le domaine : résultat affiché = `best` au carburant
+- [x] Dans le domaine : résultat affiché = `best` au carburant
   canonique et `verifier` toujours vrai (le code 3 devient prouvé
-  mort, via `best_valid`/`verifier_sound`).
+  mort, via `best_valid`/`verifier_sound`) : `verifier_complete` +
+  `chainOk_complete` (`Mots/Verify.lean`) et `verifier_best_canonical`
+  (`Main.lean`) livrés et contrôlés. Reste l'extraction `runPure`
+  reliant ce théorème pur au texte exact de `main`.
 - [ ] Coquille IO : toute exception (lecture, écriture, stdout
   fermé) convertie en code 2/3, plus de traceback hors contrat.
 - [ ] Nouveaux théorèmes critiques dans le contrôle d'axiomes.
@@ -75,11 +86,15 @@ Plus gros chantier formel. Réduire `Main.lean` à un noyau pur prouvé
 - [x] Fail-safe actuel : revérification + égalité DP exigées, tout
   désaccord → code 3 ; batterie adversariale Phase 10 (12/12 faux
   moteurs rejetés).
-- [ ] **Authentification du binaire moteur** : refus si SHA-256 ≠
-  manifeste de release ; pas de recherche `PATH` en mode certifié.
-- [ ] Protocole strict : pas de shell, timeout, plafond de sortie.
-- [ ] Parser total de la sortie du moteur (grammaire + fuzz) ;
-  tout écart → code 3.
+- [x] **Authentification du binaire moteur** : `--moteur-sha256 HEX`
+  vérifie le SHA-256 avant exécution (divergence → code 2), valeurs du
+  manifeste de release. Optionnelle (défaut historique inchangé) —
+  l'imposer par défaut reste une décision de configuration (Phase 0).
+- [ ] Protocole strict : timeout et plafond de taille de sortie du
+  moteur (pas de shell déjà garanti par `subprocess.run` en liste).
+- [x] Parser total de la sortie du moteur : numérotation contiguë
+  dès 1 et mots `a-z` exigés, sinon rejet (code 3 via liste vide) ;
+  fuzz de grammaire : restant.
 - [ ] Extension adversariale : sorties forgées/tronquées/permutées.
 
 ## Phase 4 — Entrées : normalisation et dictionnaire
@@ -88,9 +103,11 @@ Plus gros chantier formel. Réduire `Main.lean` à un noyau pur prouvé
   `parseDict` prouvé côté Lean ; prédicat Σ prouvé dans les deux sens.
 - [ ] Sortir `ν`/`unicodedata` du chemin certifié : entrées ASCII
   `a-z` déjà normalisées exigées en mode certifié (refus sinon).
-- [ ] Revérification runtime du SHA-256 sur les octets effectivement
+- [x] Revérification runtime du SHA-256 sur les octets effectivement
   parsés (lecture unique en mémoire, pas de TOCTOU), pour l'affirmation
-  « sur `D_2` ».
+  « sur `D_2` » : `--dico-sha256 HEX` livré (spec §10.12). Optionnel —
+  l'imposer en mode certifié reste une décision de configuration ;
+  extraction complète de `ν` du chemin certifié : restante.
 - [ ] Provenance `D_2` épinglée : hash du TSV Lexique source,
   reconstruction propre de `mots_fr.txt`, comparaison de hash.
 
@@ -108,14 +125,17 @@ Sans optimisation, le chemin certifié reste théorique (chargement
   `tools/closure.py` dans la chaîne certifiée).
 - [ ] DP mémoïsée Lean prouvée égale à `best` (via `bestDP_eq_best`)
   si les mesures le justifient ; budgets de temps en tests de
-  régression sur `D_2` complet.
+  régression sur `D_2` complet. Premier budget livré :
+  `tests/test_moteur_budget.py` (clôture 66 mots, < 60 s) ; les
+  optimisations prouvées restent à faire.
 
 ## Phase 6 — Assurance continue et gate de release
 
 - [x] Porte d'axiomes automatisée (`tools/check_axioms.py`, 8 tests
   synthétiques) ; suite Python 168 tests ; scan des 85 574 départs.
-- [ ] Script de release unique (`tools/release_check.py`) : clone →
-  build → porte → tests → fumée → hashes vs manifeste.
+- [x] Script de release unique (`tools/release_check.py`) : porte →
+  tests → manifeste → fumée sur arbre présent. Reste l'étape
+  « clone frais + build » (celle de la validation finale).
 - [x] Exemple de référence vérifié de bout en bout :
   `docs/exemple-plus-longue-suite.md` (plus longue suite optimale du
   vrai dictionnaire, triple accord DP/moteur/oracle).
@@ -144,11 +164,11 @@ Linux seul, entrées ASCII seules, dictionnaire quelconque — Phases
 
 | Phase | État |
 |---|---|
-| 0 Gel/spec | Validations humaines et push en attente (action utilisateur) ; porte CI livrée en local (`084653b`) |
-| 1 Production | Reproductibilité démontrée une fois (clone frais) ; double-build, signature, Mathlib-sources : restants |
-| 2 I/O Lean | Contrats `parseDict`/`parseArgs` testés ; preuves `runPure` : restantes |
-| 3 Enveloppe | Fail-safe + adversariale Phase 10 en place ; authentification du binaire : restante |
-| 4 Entrées | Hash figé/testé ; revérification runtime et provenance épinglée : restantes |
-| 5 Moteur rapide | Mesures connues (`best` 4,8 s sur clôture 66 mots) ; optimisations prouvées : restantes |
-| 6 Assurance | Porte d'axiomes, 168 tests, exemple de référence vérifié ; `release_check.py` : restant |
-| 7 Claim | Documentation continue ; claim final : après les phases ci-dessus |
+| 0 Gel/spec | Matrice de traçabilité livrée (`docs/traceability.md`) ; validation humaine et push/run CI en attente (action utilisateur) ; porte CI livrée en local (`084653b`) |
+| 1 Production | Manifeste livré (`docs/release-manifest.json`) ; double relink : hashes **différents** (reproductibilité bit-à-bit non établie) ; Mathlib-sources et signature : restants |
+| 2 I/O Lean | Complétude du vérificateur prouvée (`verifier_complete`, `verifier_best_canonical`, porte 55 verte) ; extraction `runPure`/`parseArgs_spec`/UTF-8 : restantes |
+| 3 Enveloppe | `--moteur-sha256` + parseur strict livrés (tests `test_sha_options`) ; timeout/plafond sortie : restant |
+| 4 Entrées | `--dico-sha256` livré (octets lus une fois) ; provenance épinglée et sortie complète de `ν` du chemin certifié : restantes |
+| 5 Moteur rapide | Budget clôture en test (`test_moteur_budget`) ; chargement/index/clôture prouvés : restants |
+| 6 Assurance | Porte d'axiomes, 186 tests, exemple vérifié, gate `tools/release_check.py` livré ; fuzz permanent et relecture tiers : restants |
+| 7 Claim | Documentation continue (spec §10.12, traçabilité, TCB à jour) ; claim final : après les phases ci-dessus |

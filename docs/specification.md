@@ -463,3 +463,18 @@ du jeu (§4) ni la définition d'optimalité (§6.1).
     par défaut (DP Python) reste le chemin rapide **non certifié** au premier
     degré ; l'architecture est documentée dans
     `docs/architecture-correspondance.md`.
+12. **Authentification optionnelle (plan de certification de bout en bout,
+    Phases 3–4).** `--dico-sha256 HEX` : le dictionnaire est lu une seule
+    fois en mémoire, son SHA-256 est comparé à `HEX` (64 chiffres
+    hexadécimaux ; forme invalide → code 2 en validation pure), puis il
+    est parsé depuis ces mêmes octets — la divergence donne le code 2
+    sans aucune suite présentée, et il n'y a pas de fenêtre entre le
+    contrôle et le parsing. `--moteur-sha256 HEX` (exige `--certifie`,
+    sinon code 2) : le SHA-256 du binaire moteur effectivement choisi
+    est vérifié **avant exécution** ; divergence ou binaire illisible →
+    code 2, rien n'est exécuté. Sans épinglage, le comportement des
+    points 10–11 est inchangé. Le parseur de la sortie du moteur est
+    strict : numérotation contiguë dès 1, mots en `a-z` uniquement ;
+    toute autre forme est traitée comme un échec du moteur (code 3,
+    point 11). Les valeurs à épingler sont celles du manifeste de
+    release (`tools/release_manifest.py`).

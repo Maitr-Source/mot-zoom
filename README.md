@@ -195,11 +195,12 @@ python tests/scan_all_words.py           # admissibilité sur les 85 574 départ
 python tests/find_counterexample_v1.py   # réfute l'optimalité de v1
 ```
 
-* `unittest` : **168 tests** (normalisation et chargement du dictionnaire,
+* `unittest` : **186 tests** (normalisation et chargement du dictionnaire,
   transitions, admissibilité des chemins, garde-fou d'affichage, comparaison
   à l'oracle, cas limites, CLI de bout en bout — codes de sortie, `--arbre`,
   déterminisme — comparaison **exhaustive** à l'oracle sur tous les petits
-  dictionnaires bornés, ~570 000 cas, et porte automatisée d'axiomes).
+  dictionnaires bornés, ~570 000 cas, porte automatisée d'axiomes,
+  authentification SHA-256 du moteur et du dictionnaire, budget moteur).
 * `crosscheck_real_dict.py` : compare la DP à l'énumération exhaustive de
   **tous les chemins simples** sur le vrai dictionnaire — tous les mots de
   longueur 4, 5 et 6 (14 341 mots), plus des échantillons de longueur 7 et 8.

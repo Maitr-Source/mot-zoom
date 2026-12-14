@@ -10,8 +10,8 @@
 ## État général (au 2026-12-14, après Phase 2)
 
 - **Algorithme certifié au niveau modèle** : `Mots.optimal`,
-  `Mots.bestDP_eq_best`, `Mots.optimal_spec` — 54 contrôles directs
-  d'axiomes (53 dans `lean/Mots/Axioms.lean` + lemme-pont dans
+  `Mots.bestDP_eq_best`, `Mots.optimal_spec` — 57 contrôles directs
+  d'axiomes (55 dans `lean/Mots/Axioms.lean` + 2 dans
   `lean/Main.lean`), axiomes `[propext, Classical.choice, Quot.sound]`
   uniquement, aucun `sorryAx` (audit contradictoire des preuves,
   2026-12-14 ; sortie archivée : `docs/audit-axiomes-sortie.txt`).
@@ -37,7 +37,7 @@
 | Absence d'hypothèses cachées | énoncés centraux relus en Phase 1 ; revue Phase 3 |
 | Trusted Computing Base documentée | `docs/tcb.md` (inventaire Phase 8) + `docs/trust-boundary.md` |
 | Compilation reproductible | épinglage CI fermé en Phase 9 (SHA actions, runner, Python 3.12.7, elan révision+hash) ; cache Mathlib conservé (décision documentée) ; exécutions GitHub observées via API (Phase 9) |
-| Tests de non-régression réussis | 168 tests OK après validation finale indépendante |
+| Tests de non-régression réussis | 186 tests OK après enclenchement des phases 1–6 du plan de bout en bout |
 | Audit contradictoire terminé | Phase 10 (`docs/audit-mission2-phase10.md`) : aucune anomalie critique |
 | Aucune anomalie critique connue | confirmé par l'audit contradictoire Phase 10 (limites documentées) |
 
@@ -670,3 +670,35 @@
   dans `docs/exemple-plus-longue-suite/cloture_amuserais.txt`.
   Les mots les plus longs de `D_2` (21 lettres) sont isolés
   (suite triviale).
+
+## Phases du plan de bout en bout enclenchées (2026-12-14)
+
+- **Phase 1 (partiel)** : `tools/release_manifest.py` +
+  `docs/release-manifest.json` (hashes binaire/dictionnaire, toolchain,
+  Mathlib, `git_head`). Double relink tenté : **trois hashes
+  différents** — le binaire n'est pas bit-reproductible dans cet
+  environnement ; l'épinglage vaut pour l'artefact distribué.
+  Reconstruction Mathlib depuis les sources et signature : restantes.
+- **Phase 2 (partiel)** : complétude du vérificateur prouvée —
+  `verifier_complete`, `chainOk_complete` (`Mots/Verify.lean`) et
+  `verifier_best_canonical` (`Main.lean`) : le code 3 du moteur est
+  prouvé mort au carburant canonique (hors incidents IO). Porte
+  d'axiomes verte sur 55 théorèmes (57 contrôles directs au total).
+  Restent : extraction `runPure`, `parseArgs_spec`, décodage UTF-8.
+- **Phases 3–4 (partiel)** : `--moteur-sha256` (binaire refusé avant
+  exécution si l'épinglage fourni ne correspond pas) et
+  `--dico-sha256` (hash sur les octets lus une fois, parsés depuis le
+  même tampon), parseur de sortie moteur strictement ordonné ; spec
+  §10.12. Épinglage optionnel (défauts inchangés) ; timeout moteur et
+  provenance épinglée de `D_2` : restants.
+- **Phase 5 (amorce)** : test de budget moteur sur clôture
+  (`tests/test_moteur_budget.py`). Chargement/index/clôture prouvés :
+  restants.
+- **Phase 6 (partiel)** : `tools/release_check.py` (porte → tests →
+  manifeste → fumée) ; **186 tests OK**. Fuzz permanent et relecture
+  par un tiers : restants.
+- **Phase 0/7** : matrice `docs/traceability.md` livrée ; validation
+  humaine de la spécification, push (`084653b` et suivants, SSH de
+  session toujours sans clé) et run CI n°3 restent des actions
+  utilisateur. Aucune affirmation de certification de bout en bout
+  n'est encore émise.

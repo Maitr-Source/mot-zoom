@@ -29,7 +29,7 @@ Il n'y a pas une TCB unique : elle croît avec la force de l'affirmation.
 |---|---|
 | Lean | 4.36.0, commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9` (`lean --version` local : `x86_64-w64-windows-gnu`) ; épinglé par `lean/lean-toolchain` (`leanprover/lean4:v4.36.0`) |
 | Lake | 5.0.0 (`5.0.0-src+611c117`) |
-| Audit d'axiomes | `lean/Mots/Axioms.lean` : 53 contrôles directs (+1 lemme-pont dans `Main.lean`), sortie archivée dans `docs/audit-axiomes-sortie.txt` — seuls `[propext, Classical.choice, Quot.sound]` (ou sous-ensembles), aucun `sorryAx`, aucun `Lean.ofReduceBool` (audit contradictoire des preuves, 2026-12-14) |
+| Audit d'axiomes | `lean/Mots/Axioms.lean` : 55 contrôles directs (+2 dans `Main.lean` : lemme-pont Σ et `verifier_best_canonical`), porte automatisée `tools/check_axioms.py` — seuls `[propext, Classical.choice, Quot.sound]` (ou sous-ensembles), aucun `sorryAx`, aucun `Lean.ofReduceBool` (audit contradictoire des preuves, 2026-12-14 ; complétude du vérificateur ajoutée ensuite, Phase 2 du plan de bout en bout) |
 
 - **Rôle TCB :** le kernel est le vérificateur final des preuves ; un bug
   du kernel (ou du système de types) peut accepter une preuve fausse —
@@ -84,7 +84,13 @@ standard). Aucun axiome ajouté par le projet (grep `axiom` : aucun).
 Lecture du dictionnaire (`loadDict`/`parseDict`), analyse des arguments,
 affichage : **testées, pas prouvées** (contrats et tests Phase 6,
 `docs/interfaces-rapport.md`). Le prédicat `a-z` exécutable est prouvé
-égal au prédicat formalisé (`isSigmaWord_eq_isSigmaWordB`).
+égal au prédicat formalisé (`isSigmaWord_eq_isSigmaWordB`). Depuis le
+plan de bout en bout (Phase 2, premier livrable) :
+`verifier_complete` + `verifier_best_canonical` prouvent que le
+contrôle interne **ne peut pas** échouer sur la suite du moteur au
+carburant canonique — le code 3 est prouvé mort sur ce chemin (hors
+incidents IO). Restent non prouvés : extraction `runPure`,
+`parseArgs_spec`, décodage UTF-8 du contenu lu.
 Défaillances typiques : bruyantes (codes 2/3) ; divergence de chargeurs
 documentée (Python normalise, Lean exclut) et fail-safe en mode
 `--certifie`. Divergence supplémentaire épinglée en Phase 10 : sur un
@@ -124,11 +130,17 @@ restant hors preuve, mais elle est courte et testée des deux CLI.
 - **Recherche du moteur (`--certifie`) :** `--moteur` explicite, sinon
   `lean/.lake/build/bin/mots_verifie[.exe]` à côté du script, sinon
   `shutil.which` sur le `PATH`. **L'identité du binaire n'est authentifiée
-  par aucun hash ni signature** : un `mots_verifie` substitué (PATH
+  par aucun hash ni signature par défaut** : un `mots_verifie` substitué
+  (PATH
   détourné, binaire remplacé) fait partie de la TCB du chemin certifié.
-  Atténuation partielle : la sortie substituée doit encore passer
+  Atténuation désormais disponible (Phase 3 du plan, optionnelle) :
+  `--moteur-sha256 HEX` vérifie le SHA-256 du binaire choisi **avant**
+  exécution (divergence → code 2) ; les valeurs épinglées viennent du
+  manifeste (`tools/release_manifest.py`). Atténuation partielle
+  historique : la sortie substituée doit encore passer
   `verifier_suite` **et** égaler la DP Python. Pour une affirmation
-  maximale, utiliser `--moteur` avec un binaire construit localement.
+  maximale, utiliser `--moteur` avec un binaire construit localement
+  **et** son SHA-256 épinglé.
 - **Fichiers :** lecture du dictionnaire avec erreurs `OSError` →
   code 2 (Phase 2) ; encodage explicite côté Python. Un fichier modifié
   entre la vérification d'intégrité et l'exécution (TOCTOU) n'est pas
@@ -218,8 +230,11 @@ défaillance commun possible entre oracle, DP et modèle).
 
 1. **Kernel/compilateur Lean** — risque standard, accepté ; atténué par
    l'audit d'axiomes revérifié et l'absence de `native_decide`.
-2. **Identité du binaire moteur** (aucun hash épinglé) et **couche I/O**
-   de `Main.lean` — surface courte, testée, fail-safe côté `--certifie`.
+2. **Identité du binaire moteur** (épinglage SHA-256 désormais
+   disponible via `--moteur-sha256`, non imposé par défaut) et
+   **couche I/O** de `Main.lean` — surface courte, testée, fail-safe
+   côté `--certifie` ; le code 3 moteur est désormais prouvé
+   inatteignable au carburant canonique.
 3. **CPython des deux versions** (3.10.11/Unicode 13.0.0 local,
    3.12/15.0.0 CI) pour la normalisation et le chemin par défaut.
 4. **Intégrité de `D_2` jamais revérifiée à l'exécution** — garantie
