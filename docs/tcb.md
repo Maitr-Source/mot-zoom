@@ -29,7 +29,7 @@ Il n'y a pas une TCB unique : elle croît avec la force de l'affirmation.
 |---|---|
 | Lean | 4.36.0, commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9` (`lean --version` local : `x86_64-w64-windows-gnu`) ; épinglé par `lean/lean-toolchain` (`leanprover/lean4:v4.36.0`) |
 | Lake | 5.0.0 (`5.0.0-src+611c117`) |
-| Audit d'axiomes | `lean/Mots/Axioms.lean` : 33 théorèmes, sortie revérifiée en Phase 8 — seuls `[propext, Classical.choice, Quot.sound]`, aucun `sorryAx`, aucun `Lean.ofReduceBool` |
+| Audit d'axiomes | `lean/Mots/Axioms.lean` : 53 contrôles directs (+1 lemme-pont dans `Main.lean`), sortie archivée dans `docs/audit-axiomes-sortie.txt` — seuls `[propext, Classical.choice, Quot.sound]` (ou sous-ensembles), aucun `sorryAx`, aucun `Lean.ofReduceBool` (audit contradictoire des preuves, 2026-12-14) |
 
 - **Rôle TCB :** le kernel est le vérificateur final des preuves ; un bug
   du kernel (ou du système de types) peut accepter une preuve fausse —
@@ -37,8 +37,8 @@ Il n'y a pas une TCB unique : elle croît avec la force de l'affirmation.
   développement Lean.
 - **Atténuations :** `native_decide` absent du dépôt (grep Phase 8 :
   seules occurrences en commentaires) ; `decide` uniquement sur les trois
-  petits exemples de `Mots/Reference.lean` (hors les 33 théorèmes
-  audités) ; la CI échoue si `sorryAx` apparaît.
+  petits exemples de `Mots/Reference.lean` (par `decide`, réduction
+  noyau ; leurs axiomes sont imprimés depuis l'audit des preuves) ; la CI échoue si `sorryAx` apparaît.
 - **Résidu :** `lean-toolchain` sélectionne la version via elan mais ne
   garantit pas le binaire installé ; aucune vérification de hash de la
   distribution Lean n'est faite dans le dépôt.
@@ -174,15 +174,18 @@ Fichier : `.github/workflows/certification.yml`.
   2026-12-14) : job `python` **success** ; job `lean` : installation
   elan, cache, `lake build`, contrôle d'axiomes et exemples de
   référence **success**, puis échec < 1 s sur l'étape de comparaison
-  (job Lean sans `setup-python` : `python` absent de l'image — corrigé
-  en Phase 9 par l'ajout de `setup-python` épinglé au job Lean). Le
-  push du commit d'épinglage a été tenté en Phase 9 et a échoué
-  (`Permission denied (publickey)` — clé `leHub` de `~/.ssh/config`
-  vraisemblablement protégée par phrase de passe, agent SSH absent de
-  la session d'audit) : le run n°2 post-épinglage reste donc **à
-  observer après un push interactif** de l'utilisateur
-  (`git push origin main` depuis un terminal où la clé est déverrouillée).
-  Le verdict sera consigné dans `CERTIFICATION.md` (Phase 9, suivi).
+  (diagnostic initial « `python` absent » **corrigé** au run n°2 :
+  la vraie cause, commune aux deux runs, est le nom d'exécutable codé
+  en dur `mots_verifie.exe` dans `tools/compare_lean.py`, inexistant
+  sous Linux — corrigé par un nom dépendant de la plateforme).
+  Run n°2 (`49266991430`, commit `4bf41c7`, 2026-12-14, workflow
+  épinglé) : job `python` **success** complet ; job `lean` : épinglage
+  elan (SHA-256), cache, build, axiomes, exemples **success**, échec
+  instantané à la même étape de comparaison (cause ci-dessus). Le push
+  des commits de la Mission 2 a été fait par l'utilisateur entre les
+  Phases 9 et 10 ; le run n°3 (post-correctif) reste à observer après
+  le prochain push. Le verdict sera consigné dans
+  `CERTIFICATION.md`.
 
 ### 2.9 Spécification et interprétation humaine
 

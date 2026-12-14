@@ -31,7 +31,7 @@ mot final le plus court, puis plus petit tuple lexicographique ; domaine
 prévues par le contrat de codes de sortie (0 = succès ou hors-domaine
 signalé, 2 = entrée invalide, 3 = échec de contrôle interne).
 
-## 3. Preuves Lean (33 théorèmes contrôlés par `Mots/Axioms.lean`)
+## 3. Preuves Lean (54 contrôles directs d'axiomes : 53 dans `Mots/Axioms.lean` + 1 lemme-pont dans `Main.lean` ; sortie archivée dans `docs/audit-axiomes-sortie.txt`)
 
 Axiomes : uniquement `[propext, Classical.choice, Quot.sound]` ; aucun
 `sorryAx`, aucun `Lean.ofReduceBool` (`decide` n'est utilisé que sur les
@@ -87,7 +87,7 @@ Inventaire TCB complet et argumenté : `docs/tcb.md` (Phase 8). Synthèse :
 
 ```powershell
 # Python (depuis la racine du dépôt)
-python -B -m unittest discover -s tests        # 159 tests
+python -B -m unittest discover -s tests        # 160 tests
 python -B tests/scan_all_words.py              # 85 574 départs, admissibilité
 python -B tests/crosscheck_real_dict.py        # DP vs force brute, vrai dico
 python -B tools/compare_lean.py                # Python vs binaire Lean natif
@@ -96,7 +96,7 @@ python -B tools/compare_lean.py                # Python vs binaire Lean natif
 lake exe cache get                             # Mathlib précompilée
 lake build                                     # LIB_OK
 lake build mots_verifie                        # EXE_OK
-lake env lean Mots/Axioms.lean                 # 33 théorèmes, 3 axiomes usuels
+lake env lean Mots/Axioms.lean                 # 53 contrôles, axiomes usuels (sortie : docs/audit-axiomes-sortie.txt)
 lake env lean --run Mots/Reference.lean        # 3 exemples (aussi prouvés par decide)
 ```
 

@@ -254,7 +254,7 @@ et le résultat est l'unique élément de `O` minimisant le tuple `(p_0, …, p_
 
 **Proposition (unicité).** Le résultat est unique. Deux chemins optimaux distincts ont le même nombre de coordonnées ; l'ordre lexicographique sur les tuples est total, donc il existe un plus petit tuple et un seul.
 
-**Lecture de D4.** D4 dit « suite lexicographiquement croissante (comparaison de tuples) ». La présente spécification l'interprète comme : **le plus petit tuple l'emporte**. Cette lecture doit être confirmée, car l'implémentation auditée maximise au contraire le tuple (voir `docs/audit.md`). Si l'intention était de retenir le plus grand tuple, seule la direction du deuxième critère change ; les définitions de chemin et d'optimalité restent identiques.
+**Lecture de D4.** D4 dit « suite lexicographiquement croissante (comparaison de tuples) ». La présente spécification l'interprète comme : **le plus petit tuple l'emporte**. Lecture confirmée et figée en §10 (v2) : le modèle Lean (`Order.lean`), l'implémentation actuelle (`mots.py`) et les tests appliquent tous le plus petit tuple. La remarque historique selon laquelle l'*ancienne* version auditée (`archive/mots_v1.py`, voir `docs/audit.md`) maximisait le tuple ne concerne pas le code actuel. Si la règle devait un jour être inversée, seule la direction du troisième critère changerait ; les définitions de chemin et d'optimalité resteraient identiques. Contre-exemple distinguant les deux lectures : `docs/audit-mathematique-preuves.md` §4.
 
 **Remarque.** Le critère « mot final le plus court » est secondaire : il ne s'applique qu'après avoir fixé la longueur maximale `ℓ*`. Il ne faut pas le confondre avec un objectif de minimisation de la longueur du chemin.
 
@@ -289,7 +289,7 @@ Les décisions suivantes sont reproduites telles quelles. Elles ne sont pas modi
 | D4 | Maximisation de `ℓ` en §6.1 ; départage en §6.2. |
 | D5 | Construction de `D_m` en §3 ; `D_2` contient 85 574 mots. |
 
-Les points suivants ne sont **pas** tranchés par D1–D5 et restent à valider : alphabet du mot de départ, comportement à `|s| = m`, validation de `--min`, traitement des ligatures et caractères hors `a-z`, direction exacte du départage lexicographique, politique de budget, sémantique exacte de `--arbre`, et niveau de garantie de l'implémentation Python. La liste détaillée figure dans `docs/audit.md`, section 6.
+Les points suivants ne sont **pas** tranchés par D1–D5 et restent à valider : alphabet du mot de départ, comportement à `|s| = m`, validation de `--min`, traitement des ligatures et caractères hors `a-z`, politique de budget, sémantique exacte de `--arbre`, et niveau de garantie de l'implémentation Python. (La direction du départage lexicographique, autrefois ouverte, est tranchée en §10 : plus petit tuple.) La liste détaillée figure dans `docs/audit.md`, section 6.
 
 ---
 
@@ -300,8 +300,8 @@ Les points suivants ne sont **pas** tranchés par D1–D5 et restent à valider 
 3. **Normalisation.** `ν` dépend d'Unicode et de la version de Python. Le modèle Lean raisonne directement sur des listes de caractères, sans normalisation ; la correspondance entre les deux est une obligation de test et de documentation séparée.
 4. **Existence.** Le maximum `ℓ*` existe grâce à la finitude de `D` et à la décroissance des longueurs le long d'une transition. Aucune hypothèse de connexité du graphe n'est nécessaire.
 5. **Complexité.** La spécification ne dit rien du temps de calcul. L'énumération exhaustive peut être exponentielle ; c'est un sujet d'analyse algorithmique, pas une règle du jeu.
-6. **Implémentation.** Aucune implémentation Python n'est certifiée par ce document. La version auditée diverge au moins sur le départage et sur l'arrêt à la longueur minimale ; elle utilise des budgets qui peuvent tronquer la recherche. Ces écarts sont décrits dans `docs/audit.md` et devront être corrigés ou explicitement acceptés avant toute revendication de conformité.
-7. **Tie-break.** L'interprétation de D4 comme « plus petit tuple » doit être confirmée. Si elle change, seules les définitions de §6.2 changent ; les sections 1 à 5 restent valables.
+6. **Implémentation.** Aucune implémentation Python n'est certifiée par ce document. L'ancienne version auditée (`archive/mots_v1.py`) diverge au moins sur le départage et sur l'arrêt à la longueur minimale ; elle utilise des budgets qui peuvent tronquer la recherche. Ces écarts sont décrits dans `docs/audit.md` et devront être corrigés ou explicitement acceptés avant toute revendication de conformité. (L'implémentation actuelle, `mots.py`, suit le départage figé en §10.)
+7. **Tie-break.** L'interprétation de D4 comme « plus petit tuple » est confirmée en §10 (v2) et appliquée par le modèle Lean, `mots.py` et les tests. Si elle changeait un jour, seules les définitions de §6.2 changeraient ; les sections 1 à 5 resteraient valables.
 8. **Portée de la preuve.** Même une preuve Lean de l'algorithme de référence ne prouverait pas, à elle seule, que le fichier Python exécute cet algorithme. La liaison Python ↔ spécification est un travail distinct (Jalon 6).
 
 ---

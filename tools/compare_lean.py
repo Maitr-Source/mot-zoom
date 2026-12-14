@@ -5,7 +5,7 @@
 Pour chaque mot :
 
 1. on calcule la **clôture atteignable** (restriction qui préserve l'optimum) ;
-2. on exécute `lean/.lake/build/bin/mots_verifie.exe` sur cette clôture ;
+2. on exécute `lean/.lake/build/bin/mots_verifie[.exe]` sur cette clôture ;
 3. on exécute `mots.py` sur le dictionnaire complet ;
 4. on compare les suites **mot pour mot**.
 
@@ -69,7 +69,14 @@ def main():
     )
     analyseur.add_argument(
         "--lean-exe",
-        default=str(RACINE / "lean" / ".lake" / "build" / "bin" / "mots_verifie.exe"),
+        default=str(
+            RACINE
+            / "lean"
+            / ".lake"
+            / "build"
+            / "bin"
+            / ("mots_verifie.exe" if sys.platform.startswith("win") else "mots_verifie")
+        ),
     )
     analyseur.add_argument(
         "--silencieux", action="store_true", help="n'afficher que les échecs"

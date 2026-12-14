@@ -56,6 +56,11 @@ theorem isSigmaWord_eq_isSigmaWordB (s : String) :
   simp [isSigmaWord, Mots.isSigmaWordB, List.all_eq_true, decide_eq_true_eq,
     Bool.and_eq_true]
 
+-- Contrôle d'axiomes du lemme-pont (audit des preuves, 2026-12-14) :
+-- ce théorème vit hors de la bibliothèque `Mots` contrôlée par
+-- `Mots/Axioms.lean` ; sa dépendance est imprimée au build de l'exécutable.
+#print axioms isSigmaWord_eq_isSigmaWordB
+
 /-- Charge un dictionnaire (un mot par ligne). Les lignes vides et celles qui
 contiennent un caractère hors `a-z` sont exclues (contrat §10.4 de la
 spécification) : le `Finset` obtenu est inclus dans `Σ*`. -/

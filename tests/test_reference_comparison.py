@@ -97,6 +97,18 @@ class TestReferenceJouets(unittest.TestCase):
         # Chemins: abc->ab->a (tuple plus petit) vs abc->ac->a.
         self._assert_equal_to_oracle({"abc", "ab", "ac", "a"}, "abc", longueur_min=1)
 
+    def test_tie_break_lexicographique_contre_exemple_min_max(self):
+        # Contre-exemple minimal distinguant « plus petit tuple » et
+        # « plus grand tuple » (audit des preuves 2026-12-14, §4) :
+        # longueur maximale 4 et mot final de longueur 2 pour les deux
+        # chemins ; seule la direction du 3e critère les départage.
+        #   plus petit tuple : acb -> cab -> cba -> ba   (retenu)
+        #   plus grand tuple : acb -> cab -> cba -> cb   (écarté)
+        dico = {"ba", "cab", "cb", "cba"}
+        obtenu = Jeu(dico, longueur_min=2).meilleure_suite("acb")
+        self.assertEqual(obtenu, ["acb", "cab", "cba", "ba"])
+        self.assertNotEqual(obtenu, ["acb", "cab", "cba", "cb"])
+
     def test_graphe_petit_diamant(self):
         dico = {"abcd", "abdc", "badc", "abd", "bad", "ab", "ba", "a", "b"}
         self._assert_equal_to_oracle(dico, "abcd", longueur_min=1)

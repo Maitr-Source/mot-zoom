@@ -46,3 +46,31 @@ Exécution : `lake env lean Mots/Axioms.lean`
 #print axioms Mots.isSigmaWordB_eq_true
 #print axioms Mots.mem_parseDict
 #print axioms Mots.optimal_spec_sigma
+
+/-! ## Ajouts de l'audit contradictoire des preuves (2026-12-14)
+
+Théorèmes importants précédemment non contrôlés directement
+(inventaire : `docs/audit-mathematique-preuves.md` §1). Total des
+contrôles directs dans ce fichier : 53, plus 1 dans `lean/Main.lean`
+(`isSigmaWord_eq_isSigmaWordB`, hors bibliothèque). -/
+
+#print axioms Mots.parseDict_subset_sigma
+#print axioms Mots.parseDict_length_ge
+#print axioms Mots.chainOk_sound
+#print axioms Mots.sigmaWord_tail
+#print axioms Mots.mem_successors
+#print axioms Mots.mem_deletions_of_supOp
+#print axioms Mots.mem_swaps_of_intOp
+#print axioms Mots.step_of_mem_successorsL
+#print axioms Mots.mem_successorsL_of_step
+#print axioms Mots.mem_swapSuccs
+#print axioms Mots.mem_delSuccs
+#print axioms Mots.step_length_cases
+#print axioms Mots.segInv_self
+#print axioms Mots.segInv_insert_swap
+#print axioms Mots.segInv_del
+#print axioms Mots.segInv_notMem_full_of_swap
+#print axioms Mots.segInv_notMem_full_of_del
+#print axioms Mots.exemple1_eq
+#print axioms Mots.exemple2_eq
+#print axioms Mots.exemple3_eq

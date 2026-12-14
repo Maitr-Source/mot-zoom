@@ -51,7 +51,7 @@ lake env lean Mots/Axioms.lean
 | `Mots/Reference.lean` | Rend `best` exécutable sur de petits dictionnaires (`lake env lean --run`) ; les trois exemples sont aussi des théorèmes prouvés par `decide`. |
 | `Check.lean` | Exécute `best` sur la clôture atteignable du mot (`clotures/<mot>.txt`) et affiche la suite, à comparer à `mots.py`. |
 | `Main.lean` | Exécutable natif `mots_verifie` : même moteur `Mots.best`, analyse d'arguments, validation des entrées (`a-z`, `--min ≥ 1`), vérification d'admissibilité à l'exécution. |
-| `Mots/Axioms.lean` | `#print axioms` sur 33 théorèmes. |
+| `Mots/Axioms.lean` | `#print axioms` sur 53 théorèmes (+1 lemme-pont contrôlé dans `Main.lean`). |
 
 ## 3. Le modèle
 

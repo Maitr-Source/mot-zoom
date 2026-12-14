@@ -10,9 +10,11 @@
 ## État général (au 2026-12-14, après Phase 2)
 
 - **Algorithme certifié au niveau modèle** : `Mots.optimal`,
-  `Mots.bestDP_eq_best`, `Mots.optimal_spec` — 33 théorèmes contrôlés par
-  `lean/Mots/Axioms.lean`, axiomes `[propext, Classical.choice, Quot.sound]`
-  uniquement, aucun `sorryAx` (revérifié en Phase 5).
+  `Mots.bestDP_eq_best`, `Mots.optimal_spec` — 54 contrôles directs
+  d'axiomes (53 dans `lean/Mots/Axioms.lean` + lemme-pont dans
+  `lean/Main.lean`), axiomes `[propext, Classical.choice, Quot.sound]`
+  uniquement, aucun `sorryAx` (audit contradictoire des preuves,
+  2026-12-14 ; sortie archivée : `docs/audit-axiomes-sortie.txt`).
 - **Implémentation Python** : audit de code + tests différentiels
   exhaustifs (petit domaine) ; **aucune preuve machine sur CPython**.
   La Phase 4 doit décider et établir l'architecture qui ferme cet écart.
@@ -558,3 +560,68 @@
 - **Décision :** Phase 10 terminée — audit contradictoire clos sans
   anomalie critique. Arrêt avant la phase suivante (clôture), sur
   validation.
+
+## Audit contradictoire des preuves mathématiques (mission dédiée)
+
+- **Objectif :** vérifier intégralement la validité mathématique des
+  preuves Lean existantes — inventaire des théorèmes, contrôle
+  d'axiomes exact, audit de `optimal` et `bestDP_eq_best`/`SegInv`,
+  résolution de la contradiction apparente D4, reconstruction en
+  environnement propre — sans modifier les théorèmes établis.
+  Rapport complet : `docs/audit-mathematique-preuves.md`.
+- **Prémisse corrigée :** `Axioms.lean` contenait déjà **33**
+  `#print axioms` (le « 23 » de la mission datait d'avant les Phases
+  3/5) ; l'écart réel était la couverture : 86 déclarations
+  `theorem`/`lemma`, dont des importants non contrôlés directement
+  (`parseDict_subset_sigma/length_ge`, `chainOk_sound`, complétude de
+  `successorsL`, lemmes `SegInv`, exemples, lemme-pont de `Main.lean`).
+- **Travaux (Phase A, lecture seule puis falsification) :**
+  - `optimal` : carburant exact (`vis.card + fuel = S.card`, cas
+    fuel 0 impossible par cardinalité), complétude bidirectionnelle
+    de `successorsL`, `best_valid` sans condition de carburant,
+    `optimal_longest` sur le même carburant — conforme.
+  - `bestDP_eq_best`/`SegInv` : extension interversion, inaccessibilité
+    et réinitialisation après suppression, conservation des optima,
+    même état initial `{start}` et même carburant que l'application
+    (`Main.lean:135`, DP Python) — conforme.
+  - Falsification exécutable : balayage Lean exhaustif (univers 14 mots,
+    16 384 dictionnaires × 14 départs × `m`∈{1,2} = **458 752 cas**) :
+    `best` = énumération brute-force indépendante (sans `successorsL`)
+    = `bestDP` partout ; aucun contre-exemple.
+  - D4 : règle voulue = **plus petit tuple** (spécification figée §10,
+    `Order.lean`, `mots.py`, tests convergent) ; la note « maximise »
+    visait l'ancienne v1 archivée. Contre-exemple minimal exhibé
+    (`{ba, cab, cb, cba}`, départ `acb`, `m=2`).
+  - Environnement propre : copie fraîche de `lean/` sans `.lake`,
+    cache Mathlib, `lake build` 18 266 jobs, exécutable, axiomes
+    (sortie identique au dépôt), exemples — réussis après relances sur
+    échecs transitoires de lecture `.olean` (détaillés au rapport).
+- **Travaux (Phase B, après présentation — aucune preuve modifiée) :**
+  20 `#print axioms` ajoutés (53 directs dans `Axioms.lean`, sortie
+  archivée dans `docs/audit-axiomes-sortie.txt`, rejeu identique) ;
+  `#print axioms` du lemme-pont dans `Main.lean` (54e contrôle direct) ;
+  harmonisation documentaire D4 dans `docs/specification.md` ;
+  test explicite du contre-exemple D4 ; comptes d'axiomes et de tests
+  corrigés (`CERTIFICATION.md`, `docs/certification.md`, `docs/lean.md`,
+  `docs/tcb.md`, `docs/trust-boundary.md`, `README.md`).
+- **Résultats réels :** `lake build` 18 266 jobs OK ;
+  `lake build mots_verifie` OK avec ligne d'axiomes du lemme-pont
+  (standard) ; 53 lignes d'axiomes archivées, aucun `sorryAx` /
+  `ofReduceBool` (3 théorèmes en sous-ensemble `[propext, Quot.sound]`) ;
+  suite Python **160 tests OK**.
+- **Anomalies :** aucune faille de preuve ; écarts limités à la
+  couverture du contrôle d'axiomes et à la documentation D4, corrigés
+  ci-dessus. La reconstruction Mathlib depuis les sources n'a pas été
+  exécutée (cache conservé, décision Phase 9).
+- **Décision :** audit des preuves clos — les théorèmes critiques sont
+  lus, falsifiés sans succès sur le petit domaine exhaustif, et tous
+  les contrôles d'axiomes directs sont désormais énumérés et archivés.
+- **Addendum CI (run n°2 observé) :** les Phases 2–10 ont été poussées
+  par l'utilisateur ; le run n°2 (`49266991430`, `4bf41c7`) confirme
+  l'épinglage (actions par SHA, elan rev+hash, `ubuntu-24.04`,
+  Python 3.12.7) et le job `python` complet en succès ; le job `lean`
+  réussit jusqu'aux exemples puis échoue instantanément à la
+  comparaison — cause réelle (corrigeant le diagnostic de Phase 9) :
+  `tools/compare_lean.py` cherchait `mots_verifie.exe` codé en dur,
+  inexistant sous Linux. Correctif plateforme appliqué et vérifié
+  localement ; run n°3 à observer après le prochain push.
