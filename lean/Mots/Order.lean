@@ -198,4 +198,16 @@ theorem foldl_pick_ne_nil (l : List Word) (g : Word → List Word) (init : List 
       · exact hinit hnil
       · exact hg v hnil
 
+/-- `Ge` est antisymétrique : deux suites également dominantes sont égales.
+C'est ce qui donne l'unicité du résultat départagé. -/
+theorem ge_antisymm {a b : List Word} (hab : Ge a b) (hba : Ge b a) : a = b := by
+  rcases better_trichotomy a b with h | h | h
+  · rcases hba with h2 | h2
+    · exact h2.symm
+    · exact (better_asymm h h2).elim
+  · exact h
+  · rcases hab with h2 | h2
+    · exact h2
+    · exact (better_asymm h h2).elim
+
 end Mots

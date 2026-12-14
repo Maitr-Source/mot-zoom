@@ -194,16 +194,18 @@ python tests/scan_all_words.py           # admissibilité sur les 85 574 départ
 python tests/find_counterexample_v1.py   # réfute l'optimalité de v1
 ```
 
-* `unittest` : **92 tests** (normalisation et chargement du dictionnaire,
+* `unittest` : **110 tests** (normalisation et chargement du dictionnaire,
   transitions, admissibilité des chemins, garde-fou d'affichage, comparaison
-  à l'oracle, cas limites).
+  à l'oracle, cas limites, CLI de bout en bout — codes de sortie, `--arbre`,
+  déterminisme — et comparaison **exhaustive** à l'oracle sur tous les petits
+  dictionnaires bornés, ~570 000 cas).
 * `crosscheck_real_dict.py` : compare la DP à l'énumération exhaustive de
   **tous les chemins simples** sur le vrai dictionnaire — tous les mots de
   longueur 4, 5 et 6 (14 341 mots), plus des échantillons de longueur 7 et 8.
   Aucune divergence observée, ordre des suites compris.
 * `scan_all_words.py` : calcule une suite depuis **chacun** des 85 574 mots et
-  vérifie qu'elle est admissible. Résultat : 0 anomalie, 1,4 s au total,
-  au plus 259 états et 1,8 ms pour un mot isolé. La plus longue suite trouvée
+  vérifie qu'elle est admissible. Résultat : 0 anomalie, 1,4 s, au plus 259 états
+  et 1,8 ms pour un mot isolé. La plus longue suite trouvée
   fait 18 mots (`amuserais` → … → `es`).
 * `find_counterexample_v1.py` : trouve et fige un contre-exemple où
   `archive/mots_v1.py` renvoie une suite plus courte que l'optimum.

@@ -50,6 +50,13 @@ Terminaison : à chaque transition, le couple
 décroît lexicographiquement (échange : la longueur est constante et le second
 terme diminue ; suppression : la longueur diminue).  La récursion s'arrête.
 
+Formalisation : cet algorithme à état réduit est formalisé en Lean 4
+(`lean/Mots/DP.lean`, `bestDP`) et prouvé égal à la recherche exhaustive de
+référence (`bestDP_eq_best`). La fidélité de ce fichier à `bestDP` est
+établie par audit de code et tests différentiels exhaustifs sur le petit
+domaine, pas par une preuve machine sur CPython (Niveau A ; voir
+`docs/trust-boundary.md` et `docs/certification.md`).
+
 Complexité : au plus  Σ  |C| · 2^|C|  états, où C parcourt les classes
 d'anagrammes.  Avec le dictionnaire fourni, la plus grande classe fait 9
 mots, soit au pire quelques centaines de milliers d'états.
@@ -57,6 +64,7 @@ mots, soit au pire quelques centaines de milliers d'états.
 
 import sys
 import argparse
+import threading
 import unicodedata
 from pathlib import Path
 
@@ -75,6 +83,60 @@ if not sys.stdout.isatty():
             _flux.reconfigure(encoding="utf-8")
         except (AttributeError, OSError):
             pass
+
+
+def _sortir_entree_invalide(message):
+    """Erreur d'entrée invalide : message sur stderr, code de sortie 2.
+
+    Contrat d'interface figé (`docs/specification.md` § 10.10) :
+    0 = succès (y compris « hors domaine » signalé), 2 = entrée invalide,
+    3 = échec du contrôle interne d'admissibilité.
+    """
+    print(message, file=sys.stderr)
+    sys.exit(2)
+
+
+def _executer_pile_geante(fonction, profondeur_estimee):
+    """Exécute `fonction` dans un fil à grande pile, pour les chemins profonds.
+
+    La profondeur de récursion de la recherche est bornée par la longueur du
+    chemin, elle-même ≤ nombre de mots du dictionnaire + 1. Sur un dictionnaire
+    forgé avec une longue chaîne, la limite par défaut de Python (1000) serait
+    dépassée : on relève la limite (plafonnée à 20 000 frames — au-delà,
+    `RecursionError`, échec bruyant plutôt que débordement de pile) et l'on
+    exécute dans un fil dont la pile est aussi grande que le système le permet
+    (essais décroissants de 128 Mio, les grandes valeurs étant refusées sur
+    Windows). Toute exception de `fonction` est propagée à l'appelant.
+    """
+    ancienne = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(ancienne, min(profondeur_estimee + 1000, 20_000)))
+
+    resultat = {}
+
+    def piece():
+        try:
+            resultat["valeur"] = fonction()
+        except BaseException as erreur:  # propagée telle quelle ci-dessous
+            resultat["erreur"] = erreur
+
+    for taille in (128, 64, 32):
+        try:
+            threading.stack_size(taille * 1024 * 1024)
+            fil = threading.Thread(target=piece)
+            fil.start()
+        except (ValueError, RuntimeError, OverflowError):
+            continue
+        fil.join()
+        break
+    else:
+        # Aucun fil à grande pile disponible : on restaure la limite d'origine
+        # et l'on exécute directement (échec bruyant si trop profond).
+        sys.setrecursionlimit(ancienne)
+        return fonction()
+
+    if "erreur" in resultat:
+        raise resultat["erreur"]
+    return resultat["valeur"]
 
 
 # --------------------------------------------------------------------------
@@ -97,7 +159,7 @@ def trouver_dico(chemin):
     if chemin:
         p = Path(chemin).expanduser()
         if not p.is_file():
-            sys.exit(f"Dictionnaire introuvable : {p}")
+            _sortir_entree_invalide(f"Dictionnaire introuvable : {p}")
         return p
 
     ici = Path(__file__).resolve().parent
@@ -107,7 +169,7 @@ def trouver_dico(chemin):
             if p.is_file():
                 return p
 
-    sys.exit(
+    _sortir_entree_invalide(
         "Aucun dictionnaire trouve.\n"
         "Mets un fichier 'mots_fr.txt' (un mot par ligne) a cote du script,\n"
         "ou indique-le : python mots.py chien --dico chemin/du/fichier.txt"
@@ -394,18 +456,21 @@ def main():
         return
 
     if args.min < 1:
-        sys.exit("--min doit etre un entier superieur ou egal a 1.")
+        _sortir_entree_invalide("--min doit etre un entier superieur ou egal a 1.")
+
+    if args.plafond < 0:
+        _sortir_entree_invalide("--plafond doit etre un entier superieur ou egal a 0.")
 
     mot = normaliser(args.mot)
     if not mot:
-        sys.exit("Mot vide.")
+        _sortir_entree_invalide("Mot vide.")
     if not (mot.isascii() and mot.isalpha()):
-        sys.exit(f"« {args.mot} » n'est pas compose uniquement de lettres (a-z).")
+        _sortir_entree_invalide(f"« {args.mot} » n'est pas compose uniquement de lettres (a-z).")
 
     chemin_dico = trouver_dico(args.dico)
     mots = charger_dictionnaire(chemin_dico, args.min)
     if not mots:
-        sys.exit(f"Le dictionnaire {chemin_dico} ne contient aucun mot exploitable.")
+        _sortir_entree_invalide(f"Le dictionnaire {chemin_dico} ne contient aucun mot exploitable.")
 
     jeu = Jeu(mots, longueur_min=args.min)
 
@@ -415,7 +480,7 @@ def main():
 
     if mot not in mots:
         if args.strict:
-            sys.exit(f"« {mot} » est absent du dictionnaire (option --strict).")
+            _sortir_entree_invalide(f"« {mot} » est absent du dictionnaire (option --strict).")
         print(f"  (attention : « {mot} » n'est pas dans le dictionnaire,")
         print("   mais les mots obtenus devront, eux, y etre)")
 
@@ -425,7 +490,8 @@ def main():
         print(f"a la longueur minimale demandee ({args.min}).")
         return
 
-    meilleure = jeu.meilleure_suite(mot)
+    profondeur = len(mots) + 100
+    meilleure = _executer_pile_geante(lambda: jeu.meilleure_suite(mot), profondeur)
 
     print()
     problemes = verifier_suite(jeu, meilleure, mot, exiger_depart=args.strict)
@@ -433,7 +499,7 @@ def main():
         print("ERREUR INTERNE : la suite calculee n'est pas admissible :")
         for probleme in problemes:
             print(f"  - {probleme}")
-        sys.exit(2)
+        sys.exit(3)
 
     if len(meilleure) == 1:
         print("Aucune operation possible : ce mot est deja une impasse.")
@@ -449,7 +515,8 @@ def main():
         print(f"Etats examines : {jeu.etats_examines}")
 
     if args.arbre:
-        afficher_arbre(jeu, mot, meilleure, plafond=args.plafond)
+        _executer_pile_geante(
+            lambda: afficher_arbre(jeu, mot, meilleure, plafond=args.plafond), profondeur)
 
 
 if __name__ == "__main__":

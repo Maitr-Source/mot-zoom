@@ -1,0 +1,59 @@
+name: Certification
+
+# Vérifications reproductibles du dossier de certification :
+# - Python : tests unitaires + exhaustifs petit domaine + CLI, balayage du
+#   vrai dictionnaire, validation croisée DP vs force brute.
+# - Lean : build complet, exécutable natif, contrôle d'axiomes (échec si
+#   `sorryAx` apparaît), exemples de référence, comparaison avec Python.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests unitaires, exhaustifs et CLI
+        run: python -m unittest discover -s tests -v
+      - name: Balayage du dictionnaire réel (admissibilité)
+        run: python tests/scan_all_words.py
+      - name: Validation croisée DP vs force brute (vrai dictionnaire)
+        run: python tests/crosscheck_real_dict.py
+
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Lean 4.36.0 (elan)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Récupérer le cache Mathlib
+        working-directory: lean
+        run: lake exe cache get
+      - name: Compiler la bibliothèque et l'exécutable
+        working-directory: lean
+        run: |
+          lake build
+          lake build mots_verifie
+      - name: Contrôle des axiomes (aucun sorryAx toléré)
+        working-directory: lean
+        run: |
+          lake env lean Mots/Axioms.lean > axioms.txt 2>&1
+          cat axioms.txt
+          ! grep -q "sorryAx" axioms.txt
+          grep -q "Mots.verifier_sound" axioms.txt
+          grep -q "Mots.bestDP_eq_best" axioms.txt
+          grep -q "Mots.optimal" axioms.txt
+      - name: Exemples de référence
+        working-directory: lean
+        run: lake env lean --run Mots/Reference.lean
+      - name: Comparaison Lean / Python sur le vrai dictionnaire
+        run: python tools/compare_lean.py

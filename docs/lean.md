@@ -46,16 +46,19 @@ lake env lean Mots/Axioms.lean
 | `Mots/Order.lean` | Ordre D4 : `Better`, `Ge`, `lastLen`, totalité (`better_trichotomy`), transitivité, asymétrie, stabilité par ajout en tête (`ge_cons`), choix `pick` et ses propriétés. |
 | `Mots/Search.lean` | Énumération calculable des successeurs (`successorsL`), algorithme `best`, validité (`best_valid`), optimalité (`best_dominates`, `optimal`, `optimal_longest`). |
 | `Mots/Verify.lean` | Contrôle d'admissibilité `verifier` et sa correction (`verifier_sound`). |
-| `Mots/Reference.lean` | Rend `best` exécutable sur de petits dictionnaires (`lake env lean --run`). |
+| `Mots/DP.lean` | Miroir formel de la DP à état réduit de `mots.py` (`bestDP`) et preuve d'équivalence avec `best` (`bestDP_valid`, `bestDP_dominates`, `bestDP_optimal`, `bestDP_eq_best`). |
+| `Mots/Spec.lean` | Pont avec la spécification mathématique : `SpecPath` et équivalence sous domaine (`pathFrom_iff_specPath`, `optimal_spec`, `optimal_strict`), unicité (`eq_best_of_dominates`), alphabet `Σ` (`SigmaWord`, `Reach.sigmaWord`, `sigma_lex_iff`). |
+| `Mots/Reference.lean` | Rend `best` exécutable sur de petits dictionnaires (`lake env lean --run`) ; les trois exemples sont aussi des théorèmes prouvés par `decide`. |
 | `Check.lean` | Exécute `best` sur la clôture atteignable du mot (`clotures/<mot>.txt`) et affiche la suite, à comparer à `mots.py`. |
-| `Main.lean` | Exécutable natif `mots_verifie` : même moteur `Mots.best`, analyse d'arguments, vérification d'admissibilité à l'exécution. |
-| `Mots/Axioms.lean` | `#print axioms` sur les théorèmes principaux. |
+| `Main.lean` | Exécutable natif `mots_verifie` : même moteur `Mots.best`, analyse d'arguments, validation des entrées (`a-z`, `--min ≥ 1`), vérification d'admissibilité à l'exécution. |
+| `Mots/Axioms.lean` | `#print axioms` sur 23 théorèmes. |
 
 ## 3. Le modèle
 
 Un **mot** est une liste de caractères : `abbrev Word := List Char`. Le modèle
-ne fixe pas l'alphabet ; il raisonne sur des mots quelconques. (L'alphabet
-`a-z` et la normalisation sont du ressort de `mots.py`, non formalisés.)
+ne fixe pas l'alphabet ; il raisonne sur des mots quelconques. Le sous-modèle
+sur l'alphabet `a-z` (fermeture, ordre) est formalisé dans `Mots/Spec.lean` ;
+la normalisation Unicode reste du ressort de `mots.py`, non formalisée.
 
 ```lean
 def delAt (w : Word) (i : Nat) : Word := w.take i ++ w.drop (i + 1)
@@ -150,6 +153,11 @@ terminaison structurelle.
 | `best_dominates` | Si `vis.card + fuel = S.card`, aucune suite admissible ne bat le résultat de `best` au sens de `Ge`. |
 | `optimal` | **Théorème principal** : avec `fuel = |insert start D| - 1`, `best` renvoie un chemin admissible depuis `start` (départ hors `D` autorisé) qui domine **toutes** les suites admissibles. |
 | `optimal_longest` | Corollaire : la suite renvoyée est de **longueur maximale** parmi toutes les suites admissibles. |
+| `bestDP_valid` / `bestDP_dominates` / `bestDP_optimal` | L'algorithme à état réduit de `mots.py` (visités réinitialisés après suppression), formalisé dans `Mots/DP.lean`, est valide et optimal au sens de l'ensemble complet des visités, sous l'invariant `SegInv`. |
+| `bestDP_eq_best` | À carburant suffisant égal, `bestDP` et `best` renvoient **exactement la même suite**. |
+| `pathFrom_iff_specPath` / `optimal_spec` | Sous `m ≤ |start|`, `PathFrom` = chemin admissible de la spécification (§5.1, tous les mots `≥ m`), et `best` y est optimal. |
+| `eq_best_of_dominates` | **Unicité** : toute suite admissible dominante égale le résultat de `best`. |
+| `Reach.sigmaWord` / `sigma_lex_iff` | Si départ et dictionnaire sont sur `a-z`, le chemin reste sur `a-z` ; l'ordre lexicographique de Lean y coïncide avec celui de la spécification. |
 
 Pourquoi `|insert start D| - 1` suffit : tout mot d'un chemin appartient à
 `insert start D` (`Reach.mem`), et les mots sont deux à deux distincts
@@ -169,6 +177,7 @@ Sortie attendue (extrait) :
 'Mots.optimal' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Mots.optimal_longest' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Mots.verifier_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.bestDP_eq_best' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
 La présence de `sorryAx` signalerait une preuve incomplète ; elle est absente.
@@ -277,14 +286,18 @@ sur tous les mots de 2, 3 et 4 lettres testés, ni sur l'échantillon aléatoire
 
 ## 9. Ce qui n'est pas prouvé
 
-* **`mots.py` n'est pas certifié.** La preuve porte sur `Mots.best`, pas sur
-  le code Python. La liaison Python ↔ Lean (Jalon 6) reste à faire ; elle
-  pourrait passer par l'extraction de code ou par un test différentiel
-  exhaustif, mais aucun des deux n'est une preuve de conformité. L'exécutable
-  `mots_verifie` est une autre porte d'entrée : son **moteur** est prouvé, mais
-  il ne remplace pas `mots.py` (I/O et arguments non prouvés).
+* **Le code Python exécuté n'est pas certifié par Lean.** Ce qui est prouvé,
+  c'est l'**algorithme** que `mots.py` implémente : `Mots/DP.lean` formalise
+  sa DP à état réduit et démontre `bestDP_eq_best`. La fidélité du code
+  Python à `bestDP` est établie par audit de code et par des tests
+  différentiels exhaustifs sur le petit domaine (~570 000 comparaisons à
+  l'oracle), pas par une preuve machine sur CPython. C'est le **Niveau A**
+  pour Python ; `mots_verifie`, lui, exécute directement `best`/`bestDP`.
 * **Normalisation Unicode.** `Word = List Char` ne modélise ni les minuscules,
-  ni NFD, ni la suppression des accents, ni le filtre `a-z`.
+  ni NFD, ni la suppression des accents. Le filtre `a-z` des entrées est
+  prouvé correct *sous* l'hypothèse d'entrées déjà dans `Σ`
+  (`Reach.sigmaWord`, `sigma_lex_iff`), et appliqué par les deux CLI ;
+  `ν` elle-même reste testée, pas prouvée.
 * **Dictionnaire.** `D` est un `Finset` fini quelconque. La preuve ne dit rien
   du contenu de `mots_fr.txt`, de sa provenance ni de sa qualité linguistique.
 * **Performance.** La terminaison est prouvée, mais aucune borne de complexité
@@ -292,21 +305,13 @@ sur tous les mots de 2, 3 et 4 lettres testés, ni sur l'échantillon aléatoire
   dictionnaire, le chargement du `Finset` est quadratique (~706 s pour
   85 574 mots) et la recherche plus lente que sur la clôture. C'est une limite
   de l'**exécution**, pas de la preuve.
-* **Options `--strict` et `--arbre`.** Non formalisées.
-* **Départage exact.** `optimal` prouve que le résultat domine toute autre
-  suite. La valeur renvoyée est donc un maximum ; l'unicité du tuple maximal
-  n'est pas énoncée séparément.
-* **Départ hors domaine.** `optimal` est énoncé pour tout `start`, y compris
-  lorsque `|start| < m` : le chemin `[start]` est alors admissible pour le
-  modèle. `mots.py` refuse ce cas avant de chercher (« mot hors domaine »).
-  C'est une garde d'entrée, non formalisée.
-* **Réduction d'état de la DP Python.** `mots.py` mémorise
-  `(mot, anagrammes déjà visités dans sa classe)`, alors que `best` conserve
-  l'ensemble complet des mots visités. L'équivalence — les mots déjà visités
-  hors de la classe courante sont inatteignables — est argumentée sur papier
-  (`docs/algorithm-analysis.md`) et testée, mais **pas formalisée**. La preuve
-  Lean certifie donc l'algorithme exhaustif de référence, pas l'optimisation
-  d'état du Python.
+* **`--arbre`.** Mode d'affichage énumératif non formalisé (ses budgets et sa
+  troncature signalée sont spécifiés et testés, cf. spécification §10.8) ;
+  `--strict` est en revanche couvert au niveau modèle (`optimal_strict`).
+* **Hors domaine.** `optimal` vaut pour tout `start` ; sous `|start| ≥ m`,
+  `optimal_spec` donne l'optimalité au sens de la spécification. La garde
+  « mot hors domaine » des CLI reste du code d'interface (testé), pas un
+  théorème sur les programmes construits.
 
 ## 10. Frontière de confiance (résumé)
 
@@ -318,8 +323,12 @@ sur tous les mots de 2, 3 et 4 lettres testés, ni sur l'échantillon aléatoire
 | `best` renvoie un chemin admissible | **prouvé** (`best_valid`) |
 | `best` est optimal pour le départage D4 | **prouvé** (`optimal`, `best_dominates`) |
 | La sortie est de longueur maximale | **prouvé** (`optimal_longest`) |
-| `mots.py` implémente `best` | **testé** (oracle, cross-check), **non prouvé** |
-| `mots_verifie` exécute `Mots.best` sur le dictionnaire chargé | **moteur prouvé**, I/O et arguments non prouvés |
+| La DP à état réduit de `mots.py` calcule la même suite que `best` | **prouvé** (`bestDP_valid`, `bestDP_dominates`, `bestDP_eq_best`) |
+| Chemins de la spécification (domaine `|start| ≥ m`) = `PathFrom` | **prouvé** (`pathFrom_iff_specPath`, `optimal_spec`) |
+| Unicité du résultat départagé | **prouvé** (`eq_best_of_dominates`) |
+| Alphabet `a-z` : fermeture et ordre lexicographique | **prouvé** sous entrées `Σ` (`Reach.sigmaWord`, `sigma_lex_iff`) |
+| `mots.py` implémente `bestDP` | **testé exhaustivement sur le petit domaine + audit de code**, non prouvé sur CPython |
+| `mots_verifie` exécute `Mots.best` sur le dictionnaire chargé | **moteur prouvé**, I/O et arguments testés |
 | Normalisation, alphabet, dictionnaire | **testé / choix éditorial**, non prouvé |
 | Complexité | **non couvert** |
 

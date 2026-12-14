@@ -310,12 +310,12 @@ Les points suivants ne sont **pas** tranchés par D1–D5 et restent à valider 
 
 Le tableau indique **où** chaque exigence est vérifiée et **ce qui l'est réellement** au 13/12/2026. Lean **4.36.0** et Mathlib **v4.36.0** sont installés et les preuves vivent dans `lean/` (voir `docs/lean.md`). La colonne « État » distingue quatre statuts : *prouvé (Lean)* (théorème machine-vérifié sur le **modèle formel**), *testé* (des tests exécutés couvrent les cas listés, sans valeur de preuve universelle), *argument papier* (raisonnement non machine-vérifié), *non couvert* (rien ne l'établit, à ne jamais présenter comme vérifié).
 
-> **Attention.** « Prouvé (Lean) » porte sur le modèle de `lean/Mots/*.lean`, jamais sur le fichier `mots.py`. La correspondance Python ↔ spécification reste **non couverte** (R21), et la normalisation Unicode ainsi que le dictionnaire réel ne sont pas formalisés (R1-R5). L'exécutable `mots_verifie` (Niveau B partiel) exécute le moteur prouvé `Mots.best`, mais son I/O et son interface ne sont pas prouvés. Voir `docs/lean.md`, section « Ce qui n'est pas prouvé ».
+> **Attention.** « Prouvé (Lean) » porte sur le modèle de `lean/Mots/*.lean`, jamais sur le fichier `mots.py`. L'**algorithme** de la DP Python est lui-même prouvé égal à la référence (`bestDP_eq_best`) ; la fidélité du code Python et la normalisation Unicode restent testées/auditées, non prouvées (R21, R1–R4). L'exécutable `mots_verifie` (Niveau B partiel) exécute le moteur prouvé `Mots.best`, mais son I/O et son interface ne sont pas prouvés. Voir `docs/lean.md`, section « Ce qui n'est pas prouvé ».
 
 | # | Exigence | Vérification prévue | État au 13/12/2026 |
 |---|---|---|---|
 | R1 | Normalisation : minuscules, NFD, suppression des accents | test (Unicode réel) + preuve Lean (modèle abstrait) | testé (`tests/test_normalisation.py`) ; **non formalisé** (Lean postule des mots sur `Char`) |
-| R2 | Alphabet `a-z` uniquement ; rejet des caractères hors alphabet | test + preuve Lean | testé (idem) ; **non couvert par Lean** |
+| R2 | Alphabet `a-z` uniquement ; rejet des caractères hors alphabet | test + preuve Lean | testé (idem) ; **prouvé (Lean) sous entrées `Σ`** (`Reach.sigmaWord`, `sigma_lex_iff`) ; le rejet en CLI est testé (la preuve suppose des entrées dans `Σ`) |
 | R3 | Longueur minimale `m`, avec `m = 2` par défaut | test + preuve Lean | testé (idem + `test_paths.py`) ; **prouvé (Lean)** au niveau de `Step` (`m ≤ b.length`) |
 | R4 | Deux graphies ne différant que par les accents = même mot | test + preuve Lean (sur le modèle normalisé) | testé (idem) ; **non formalisé** |
 | R5 | Construction de `D` selon D5 (source, filtre, 85 574 mots) | test de données | reconstruction reproductible, même SHA-256 ; **non prouvé** |
@@ -325,16 +325,97 @@ Le tableau indique **où** chaque exigence est vérifiée et **ce qui l'est rée
 | R9 | Une seule opération par transition | test + preuve Lean | testé (idem) ; **prouvé (Lean)** (`Step`, `stepB_iff`) |
 | R10 | Cible d'une transition dans `D` et de longueur `≥ m` | test + preuve Lean | testé (idem) ; **prouvé (Lean)** (`Step`, `stepB_iff`) |
 | R11 | Départ hors `D` autorisé (D1) | test + preuve Lean (théorème avec hypothèse) | testé (`test_paths.py`, `test_reference_comparison.py`) ; **prouvé (Lean)** (`optimal` n'exige pas `start ∈ D`) |
-| R12 | Variante `--strict` : départ dans `D` | test + preuve Lean | testé (`test_verifier_suite.py`) et vérifié à la main sur la CLI ; **non couvert par Lean** |
+| R12 | Variante `--strict` : départ dans `D` | test + preuve Lean | testé (`test_verifier_suite.py`, CLI) ; **prouvé (Lean) au niveau modèle** (`optimal_strict` sous `start ∈ D`) |
 | R13 | Chemin non vide et premier mot = départ | test + preuve Lean | testé (plusieurs fichiers) ; **prouvé (Lean)** (`PathFrom`, `Reach.head`) |
 | R14 | Absence de répétition dans un chemin | test + preuve Lean | testé (plusieurs fichiers) ; **prouvé (Lean)** (`Reach.nodup`) |
 | R15 | Longueurs `≥ m` le long du chemin | test + preuve Lean | testé (`test_paths.py`, `test_transitions.py`) ; **prouvé (Lean)** (`Reach.length_ge`) |
 | R16 | Terminaison de l'algorithme de référence | preuve Lean | **prouvé (Lean)** : `best` est structurellement récursif sur le carburant ; `optimal` s'applique avec `fuel = \|insert start D\| - 1` |
 | R17 | Optimalité : maximum de longueur, pas seulement chemin maximal | preuve Lean | testé vs oracle + `crosscheck_real_dict.py` (longueurs 4–6 exhaustives) ; **prouvé (Lean)** (`optimal`, `optimal_longest`) |
 | R18 | Départage D4 (mot final le plus court, puis tuple minimal) | test + preuve Lean | testé vs oracle ; **prouvé (Lean)** (`Better`, `Ge`, `best_dominates`) |
-| R19 | Suffisance de l'état « mot courant » pour la mémoïsation | preuve Lean + test | argument papier (`docs/algorithm-analysis.md` §2) ; l'algorithme vérifié n'utilise **aucune** mémoïsation, donc n'en dépend pas |
-| R20 | Budgets de l'implémentation et résultats tronqués | non couvert (documenté dans l'audit) | aucun budget dans le calcul ; `--arbre` signale sa troncature ; **non couvert par Lean** |
-| R21 | Correspondance entre l'implémentation Python et cette spécification | non couvert (au mieux Niveau A du plan) | **non couvert** : la preuve Lean ne certifie pas `mots.py` |
+| R19 | Suffisance de l'état réduit pour la mémoïsation | preuve Lean + test | **prouvé (Lean)** : la DP à état réduit `bestDP` = `best` (`bestDP_eq_best`, invariant `SegInv`) ; la mémoïsation Python est testée vs oracle |
+| R20 | Budgets de l'implémentation et résultats tronqués | non couvert (documenté dans l'audit) | aucun budget dans le calcul ; `--arbre` signale sa troncature (testée en CLI) ; **non couvert par Lean** |
+| R21 | Correspondance entre l'implémentation Python et cette spécification | Niveau A renforcé : algorithme prouvé, code audité+testé | **algorithme prouvé** (`bestDP_eq_best`, `optimal_spec`) ; **code Python testé exhaustivement** sur le petit domaine (~570 000 cas) + audit ligne à ligne ; **aucune preuve machine sur CPython** |
 | R22 | Conformité de `mots_v1.py` au départage D4 | test | divergence démontrée (`tests/find_counterexample_v1.py`), non corrigée dans l'archive |
-| R23 | Déterminisme et reproductibilité des sorties | test | testé (tri des successeurs, mémoïsation) ; **non prouvé** |
+| R23 | Déterminisme et reproductibilité des sorties | test | testé (tri des successeurs, mémoïsation, `PYTHONHASHSEED` variable en CLI) ; **non prouvé** sur CPython |
 | R24 | Complexité et performance | non couvert (hors spécification) | coût observé documenté (`scan_all_words.py`) ; **non prouvé** |
+
+---
+
+## 10. Version figée pour la certification (v2, 2026-12-14)
+
+Les sections 1 à 9 ci-dessus décrivent le problème et l'état au 13/12/2026.
+La présente section **fige** les interprétations laissées ouvertes, sur
+décision explicite du demandeur dans le cadre de la mission de certification
+(phases 1 à 11). En cas de contradiction avec les sections précédentes sur
+les points ci-dessous, cette section prévaut ; elle ne modifie ni les règles
+du jeu (§4) ni la définition d'optimalité (§6.1).
+
+1. **D4 figé.** Parmi les chemins de longueur maximale, on retient celui dont
+   le mot final est le plus court ; à égalité, le **plus petit tuple**
+   l'emporte (ordre lexicographique croissant). C'est l'interprétation déjà
+   codée partout (`Better`/`Ge` en Lean, `_meilleure_de` en Python).
+2. **Domaine certifié.** `m ≥ 1` entier ; `D` fini, `D ⊆ Σ*`,
+   `∀ w ∈ D, |w| ≥ m` ; départ `s ∈ Σ*` avec `|s| ≥ m`. Hors domaine
+   (`|s| < m`, ou normalisation indéfinie) : **aucune suite n'est revendiquée** ;
+   les deux CLI affichent un message « hors domaine » / d'erreur sans prétendre
+   à un résultat. La garde `|s| ≥ m` fait partie du contrat d'interface
+   (§4 ci-dessous) tant qu'elle n'est pas dans le modèle ; l'équivalence
+   modèle ↔ cette définition d'admissibilité sous `|s| ≥ m` est prouvée en
+   Lean (`SpecPath`, `reach_iff_specPath`).
+3. **Alphabet et fermetures.** `Σ = {a,…,z}`. Les opérations et `Step`
+   préservent `Σ*` vers `Σ*` dès que la source est dans `Σ*` et la cible
+   dans un dictionnaire inclus dans `Σ*` (prouvé en Lean : `SigmaWord`,
+   `Reach.sigmaWord`). L'ordre sur `Σ` est l'ordre des points de code
+   (`'a' < 'b' < … < 'z'`, `Char.val`) ; l'ordre lexicographique sur les mots
+   est celui des listes de caractères (le préfixe propre est le plus petit),
+   et l'ordre sur les tuples est le produit lexicographique — coïncide avec
+   `List`/`Char` de Lean restreints à `Σ` (prouvé : `sigma_lex_iff`).
+4. **Normalisation.** `ν` est la fonction partielle du §2.1 (minuscules,
+   NFD, retrait des `Mn`, échec si un caractère survit hors `Σ`). Du côté
+   Python, l'échec est réalisé par les filtres `isascii()/isalpha()` après
+   `normaliser` : pour le mot de départ c'est une erreur (code 2) ; pour les
+   lignes du dictionnaire, les entrées non conformes sont **exclues**
+   (sémantique du chargeur figée, y compris `errors="replace"`). La version
+   Unicode de l'interpréteur Python fait partie des paramètres de
+   reproductibilité (dossier de certification) ; elle n'est pas formalisable
+   en Lean de façon raisonnable et reste un point testé + documenté.
+   Du côté Lean, l'exécutable exige des entrées déjà normalisées : tout mot
+   du fichier ou le mot de départ contenant un caractère hors `a-z` est
+   rejeté/exclu par le chargeur (contrat vérifié par tests de bout en bout).
+5. **Dictionnaire réel.** `D_2 = mots_fr.txt`, figé par SHA-256
+   (`910e5e381b81ea272286a0c7c9101e48dcfa85190ac1ff308397f00231b77beb`,
+   85 574 mots). Toute autre valeur de `m` au chargement filtre `D_2` à
+   `|w| ≥ m` (Python) — le modèle Lean, lui, reçoit un `Finset` quelconque
+   et applique `m` dans `Step` ; les deux lectures coïncident sur les suites.
+6. **Variante stricte.** `--strict` exige `s ∈ D` ; sinon erreur de code 2
+   sans suite revendiquée. Côté modèle, un chemin strictement admissible
+   (conditions du §5 avec `s ∈ D` dès le premier mot) est un chemin
+   admissible ordinaire : l'optimum ordinaire sous `s ∈ D` est donc aussi
+   l'optimum strict (prouvé : `optimal_strict`).
+7. **Unicité.** Le résultat retenu est **unique** (proposition du §6.2 ;
+   prouvée en Lean : `eq_best_of_dominates`, conséquence de la trichotomie
+   et de la domination double).
+8. **`--arbre`.** Affichage énumératif non certifié : au plus `--plafond`
+   suites (défaut 50, doit être `≥ 0`), exploration bornée par un budget de
+   nœuds (200 000) ; toute troncature est **signalée** (« ATTENTION :
+   liste tronquée ») et aucune complétude n'est revendiquée dans ce mode.
+   Le calcul d'optimum, lui, n'a ni plafond ni budget.
+9. **Ressources.** La correction/optimalité sont revendiquées pour tout
+   `D` fini du domaine, sans borne de temps : les deux recherches sont
+   exponentielles en pire cas. La profondeur de récursion Python est bornée
+   par la longueur maximale d'un chemin (`≤ |D| + 1`) ; la CLI relève la
+   limite de récursion (plafonnée à 20 000 frames, au-delà `RecursionError`)
+   et exécute la recherche dans un fil à grande pile (128 Mio si le système
+   l'accepte). Hors contraintes de ressources matérielles, le comportement
+   exigé est un échec **bruyant** (exception/code non nul), jamais une suite
+   fausse présentée comme valide.
+10. **Contrat d'interface (codes de sortie).** `0` : succès, y compris le
+    cas « mot hors domaine » signalé à l'écran. `2` : entrée invalide
+    (argument invalide ou manquant, `--min < 1`, `--plafond < 0`, mot hors
+    `a-z` après normalisation, dictionnaire introuvable/vide ou illisible,
+    `--strict` non satisfait). `3` : échec du contrôle interne d'admissibilité
+    (ne doit jamais arriver ; s'il arrive, aucune suite n'est présentée).
+    Python (historiquement 1/2) et Lean (`mots_verifie`) sont alignés sur ce
+    contrat. Résolution du dictionnaire Python sans `--dico`, dans l'ordre :
+    `mots_fr.txt`, `words.txt`, `dico.txt`, chacun cherché d'abord à côté du
+    script puis dans le répertoire courant.

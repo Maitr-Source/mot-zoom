@@ -41,6 +41,13 @@ def exemple2 : List String :=
 lexicographiquement est choisie (« ab » avant « ac »). -/
 def exemple3 : List String := optimalFor ["abc", "ab", "ac", "a"] "abc" 1
 
+/-- Assertions prouvées par réduction (`decide`, sans `native_decide`) : si
+l'algorithme régresse, la compilation échoue. -/
+theorem exemple1_eq : exemple1 = ["abac", "aabc", "baac", "baca"] := by decide
+theorem exemple2_eq :
+    exemple2 = ["chien", "chine", "cine", "nice", "nie", "ne", "en"] := by decide
+theorem exemple3_eq : exemple3 = ["abc", "ab", "a"] := by decide
+
 def main : IO Unit := do
   IO.println s!"exemple1 (abac, min=1) : {String.intercalate " > " exemple1}"
   IO.println s!"exemple2 (chien, min=2) : {String.intercalate " > " exemple2}"

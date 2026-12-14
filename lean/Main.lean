@@ -9,10 +9,12 @@ exactement `Mots.best`, la fonction dont la validité et l'optimalité sont
 prouvées dans `Mots/Search.lean`. Le compilateur Lean en produit un binaire
 natif ; aucune réimplémentation du calcul n'est faite ici.
 
-Ce qui reste hors de la preuve (couche « de confiance ») :
+Ce qui reste hors de la preuve (couche « de confiance », testée) :
 
-* le chargement du fichier (lecture, découpage des lignes, `trimAscii`) ;
-* l'analyse des arguments ;
+* le chargement du fichier (lecture, découpage des lignes, `trimAscii`,
+  exclusion des lignes hors `a-z`) ;
+* l'analyse des arguments (`--dico`/`--min` sans valeur, `--min < 1`,
+  départ hors `a-z` → code de sortie 2) ;
 * l'affichage.
 
 La suite calculée est **revérifiée à l'exécution** (`verifier`) : départ,
@@ -39,13 +41,20 @@ open Mots
 /-- Affiche un mot. -/
 def showWord (w : Word) : String := String.ofList w
 
-/-- Charge un dictionnaire (un mot par ligne). -/
+/-- Vrai si la chaîne ne contient que des lettres `a-z` (contrat d'entrée de
+la spécification : l'exécutable ne traite que des mots déjà normalisés). -/
+def isSigmaWord (s : String) : Bool :=
+  s.toList.all fun c => 'a' ≤ c && c ≤ 'z'
+
+/-- Charge un dictionnaire (un mot par ligne). Les lignes vides et celles qui
+contiennent un caractère hors `a-z` sont exclues (contrat §10.4 de la
+spécification) : le `Finset` obtenu est inclus dans `Σ*`. -/
 def loadDict (path : String) : IO (Finset Word) := do
   let content ← IO.FS.readFile path
   let mut acc : Finset Word := ∅
   for line in content.splitOn "\n" do
     let t := line.trimAscii.toString
-    if t ≠ "" then
+    if t ≠ "" && isSigmaWord t then
       acc := insert t.toList acc
   return acc
 
@@ -62,10 +71,12 @@ def parseArgs (args : List String) : Except String Options :=
   let rec go : List String → Options → Except String Options
     | [], o => .ok o
     | "--dico" :: f :: rest, o => go rest { o with dico := f }
+    | "--dico" :: [], _ => .error "--dico attend un chemin de dictionnaire"
     | "--min" :: n :: rest, o =>
         match n.toNat? with
         | some k => go rest { o with minLen := k }
         | none => .error s!"valeur invalide pour --min : {n}"
+    | "--min" :: [], _ => .error "--min attend une valeur entière"
     | "--strict" :: rest, o => go rest { o with strict := true }
     | "--aide" :: _, _ =>
         .error "usage : mots_verifie <mot> [--dico FICHIER] [--min N] [--strict]"
@@ -84,8 +95,16 @@ def main (args : List String) : IO Unit := do
       IO.eprintln "usage : mots_verifie <mot> [--dico FICHIER] [--min N] [--strict]"
       IO.Process.exit 2
   | .ok o =>
+      if o.minLen < 1 then
+        IO.eprintln "--min doit être un entier supérieur ou égal à 1."
+        IO.Process.exit 2
+      if !isSigmaWord o.mot then
+        IO.eprintln s!"« {o.mot} » n'est pas composé uniquement de lettres (a-z)."
+        IO.Process.exit 2
       let start := o.mot.toList
-      let D ← loadDict o.dico
+      let D ← try loadDict o.dico catch e => do
+        IO.eprintln s!"Dictionnaire illisible : {o.dico} ({e})"
+        IO.Process.exit 2
       if o.strict && start ∉ D then
         IO.eprintln s!"« {o.mot} » est absent du dictionnaire (option --strict)."
         IO.Process.exit 2

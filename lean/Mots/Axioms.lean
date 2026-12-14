@@ -1,5 +1,7 @@
 import Mots.Reference
 import Mots.Verify
+import Mots.DP
+import Mots.Spec
 
 /-!
 # Contrôle des axiomes
@@ -23,3 +25,14 @@ Exécution : `lake env lean Mots/Axioms.lean`
 #print axioms Mots.optimal
 #print axioms Mots.optimal_longest
 #print axioms Mots.verifier_sound
+#print axioms Mots.ge_antisymm
+#print axioms Mots.bestDP_valid
+#print axioms Mots.bestDP_dominates
+#print axioms Mots.bestDP_optimal
+#print axioms Mots.bestDP_eq_best
+#print axioms Mots.pathFrom_iff_specPath
+#print axioms Mots.optimal_spec
+#print axioms Mots.optimal_strict
+#print axioms Mots.eq_best_of_dominates
+#print axioms Mots.Reach.sigmaWord
+#print axioms Mots.sigma_lex_iff

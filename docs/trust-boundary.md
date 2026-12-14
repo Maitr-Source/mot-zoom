@@ -48,45 +48,50 @@ Les théorèmes sont énoncés dans `Mots/Search.lean` et contrôlés par
 | `best_dominates` | Aucun chemin admissible n'est préféré au résultat de `best` par l'ordre D4. |
 | `optimal` | **Théorème principal** : avec un carburant suffisant (`|insert start D| - 1`), `best` renvoie un chemin admissible qui domine toutes les suites admissibles. |
 | `optimal_longest` | La suite renvoyée est de **longueur maximale** (et pas seulement maximale au sens « non extensible »). |
+| `bestDP_valid`, `bestDP_dominates`, `bestDP_eq_best` | La **DP à état réduit** de `mots.py` (visités réinitialisés après suppression), formalisée dans `Mots/DP.lean`, est valide, optimale, et renvoie **exactement la même suite** que `best`. |
+| `pathFrom_iff_specPath`, `optimal_spec` | Sous le domaine `|start| ≥ m`, les chemins du modèle sont ceux de la spécification §5.1, et `best` y est optimal. |
+| `eq_best_of_dominates` | **Unicité** du résultat départagé. |
+| `Reach.sigmaWord`, `sigma_lex_iff` | Sur l'alphabet `a-z` : fermeture des chemins et ordre lexicographique conformes à la spécification. |
+| `verifier_sound` | Tout résultat accepté par le contrôleur exécutable `verifier` est admissible. |
 
 Cela couvre les exigences de correction, d'absence de répétition, de
-terminaison et d'optimalité du plan pour l'**algorithme de référence**.
+terminaison et d'optimalité du plan pour l'**algorithme de référence** et
+pour l'**algorithme de la DP Python** (voir §3).
 
-**Portée.** Ces théorèmes certifient `Mots.best`, une recherche exhaustive sur
-les chemins simples. Ils ne certifient **pas** `mots.py`, ni la réduction
-d'état de sa programmation dynamique, ni la normalisation Unicode, ni le
-dictionnaire.
+**Portée.** Ces théorèmes certifient les algorithmes `best`/`bestDP` du
+modèle Lean. Ils ne certifient **pas** que le code Python exécuté implémente
+fidèlement `bestDP` (audit de code + tests exhaustifs, §3–4), ni la
+normalisation Unicode, ni le dictionnaire.
 
 ## 3. Ce qui repose encore sur un argument, pas sur une preuve machine
 
-L'exactitude de la **DP Python** (à ne pas confondre avec la référence Lean)
-repose sur quatre faits, énoncés dans `docs/algorithm-analysis.md` :
+L'exactitude de l'**algorithme** de la DP Python est désormais
+**prouvée en Lean** (`Mots/DP.lean`, `bestDP_eq_best`) : les quatre faits
+ci-dessous (décroissance des longueurs, inaccessibilité des mots visités
+plus longs, confinement d'une interversion dans sa classe d'anagrammes,
+suffisance de l'état réduit) sont encapsulés dans l'invariant `SegInv` et
+la preuve par induction sur le carburant.
 
-1. Une **suppression** raccourcit strictement le mot : la longueur ne fait que
-   décroître le long d'un chemin.
-2. Conséquence : un mot déjà visité à une longueur supérieure ne peut jamais
-   réapparaître.
-3. Une **interversion** conserve la longueur *et* le multiensemble de lettres :
-   on reste dans la même classe d'anagrammes, seul lieu où une répétition est
-   possible.
-4. Donc l'état `(mot, mots déjà visités dans sa classe)` contient toute
-   l'information nécessaire, et la programmation dynamique sur cet état est
-   **exacte**.
+Ce qui reste **argument + tests**, et non preuve machine :
 
-Terminaison : le couple `(longueur du mot, |classe| − |visités|)` décroît
-lexicographiquement à chaque transition.
-
-Ces faits sont simples et vérifiables à la main, mais **ils ne sont pas
-vérifiés par l'assistant de preuve** : la formalisation Lean porte sur
-l'algorithme exhaustif `best`, qui garde l'ensemble **complet** des mots
-visités. La preuve que la DP Python calcule la même chose que `best` reste donc
-une obligation séparée.
+* la **fidélité du code Python** à `bestDP` (génération des successeurs par
+  classes d'anagrammes, mémoïsation, ordre des replis) — audit ligne à ligne
+  et comparaison exhaustive à un oracle indépendant sur tout le petit
+  domaine (`tests/test_exhaustive_small.py`, ~570 000 cas) ; aucune preuve
+  ne porte sur l'exécution CPython elle-même ;
+* la Normalisation Unicode et la version d'Unicode de l'interpréteur ;
+* la terminaison de la récursion Python (la terminaison de `bestDP` est
+  prouvée par carburant) et ses limites de pile en pratique — la CLI relève
+  la limite (plafond 20 000) sur une grande pile et échoue bruyamment au-delà.
 
 ## 4. Validation empirique (ce qu'elle couvre réellement)
 
-* `python -m unittest discover -s tests -v` exécute **92 tests** : normalisation
+* `python -m unittest discover -s tests -v` exécute **110 tests** : normalisation
   et chargement du dictionnaire, transitions, admissibilité des chemins,
-  garde-fou d'affichage, cas limites et comparaison à l'oracle.
+  garde-fou d'affichage, cas limites, comparaison à l'oracle, CLI de bout en
+  bout (codes de sortie du contrat, `--arbre`, déterminisme à graine de hachage
+  variable, chaîne de 1 099 maillons) et comparaison **exhaustive** à l'oracle
+  sur tous les petits dictionnaires bornés (~570 000 cas, 0 divergence).
 * `tests/test_reference_comparison.py` compare `mots.py` à un oracle
   exhaustif indépendant sur de petits dictionnaires (y compris le départage
   des ex æquo).
@@ -104,9 +109,9 @@ une obligation séparée.
   compte 4. C'est une réfutation empirique de l'ancienne version (pas une
   preuve contre toutes ses entrées), et la nouvelle version passe ce cas.
 * `tests/scan_all_words.py` vérifie que la suite renvoyée depuis **chacun**
-  des 85 574 mots de départ est admissible (0 anomalie, 1,4 s au total,
-  au plus 259 états et 1,8 ms pour un mot isolé). Il ne vérifie pas
-  l'optimalité.
+  des 85 574 mots de départ est admissible (0 anomalie, 1,4 s, au plus 259 états
+  (`partiels`) et 1,8 ms (`acerbe`) pour un mot isolé ; plus longue suite :
+  18 mots depuis `amuserais`). Il ne vérifie pas l'optimalité.
 * `lean/Mots/Reference.lean` exécute la **référence certifiée** sur de petits
   dictionnaires ; `lean/Check.lean` l'exécute sur la **clôture atteignable**
   du mot (restriction qui préserve l'optimum) et compare à `mots.py`. Voir
@@ -145,18 +150,14 @@ entrées. Ils ne couvrent pas non plus le dictionnaire lui-même (choix
   normalisation Unicode n'est pas formalisée.
 * **`--arbre` peut tronquer** l'énumération (plafond 50 et budget 200 000
   nœuds). Le programme l'indique alors explicitement ; il ne présente jamais
-  une liste tronquée comme complète.
-* **`--strict`** (départ obligatoirement dans `D`) n'est pas formalisé dans
-  Lean.
+  une liste tronquée comme complète. (`--strict` est couvert au niveau
+  modèle par `optimal_strict` ; son rejet en CLI est testé.)
 * **La performance n'est pas prouvée** : la terminaison l'est, mais aucune
   borne de complexité ne l'est. `best` est exhaustif sans mémoïsation ; la DP
-  Python est plus rapide mais non certifiée. Sur le vrai dictionnaire, charger
+  Python est plus rapide. Sur le vrai dictionnaire, charger
   les 85 574 mots dans un `Finset` prend ~706 s (insertion quadratique) ; on
   exécute donc la recherche sur la clôture atteignable (`tools/closure.py`),
   ce qui préserve l'optimum.
-* **Unicité du départage.** `optimal` prouve que le résultat domine toute
-  autre suite (donc que sa longueur est maximale). L'unicité du tuple maximal
-  n'est pas énoncée comme théorème séparé.
 
 ## 6. Niveaux du plan
 
