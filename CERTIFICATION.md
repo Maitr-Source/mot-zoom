@@ -653,3 +653,20 @@
   certifiée ; cette validation ne change rien au statut Niveau A de
   `mots.py`. Reconstruction Mathlib depuis les sources toujours non
   exécutée (résidu TCB assumé) ; run CI n°3 à observer après push.
+
+## Plan de certification de bout en bout et exemple de référence (2026-12-14)
+
+- **Plan :** `docs/plan-certification-bout-en-bout.md` (Phases 0–7 :
+  gel/validation humaine, build authentifié, I/O Lean prouvée,
+  enveloppe durcie, entrées épinglées, moteur rapide prouvé, gate de
+  release, claim final) avec état d'avancement consigné par phase.
+  Premier jalon tenté : push de `084653b` — toujours bloqué côté
+  session (`Permission denied (publickey)`) ; run CI n°3 à observer
+  après push utilisateur.
+- **Exemple de référence :** `docs/exemple-plus-longue-suite.md` —
+  plus longue suite optimale de `D_2` (18 mots depuis `amuserais`),
+  vérifiée par triple accord DP Python / moteur Lean certifié sur
+  clôture (66 mots, exit 0) / oracle exhaustif ; clôture archivée
+  dans `docs/exemple-plus-longue-suite/cloture_amuserais.txt`.
+  Les mots les plus longs de `D_2` (21 lettres) sont isolés
+  (suite triviale).
