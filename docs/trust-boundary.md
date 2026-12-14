@@ -92,7 +92,7 @@ Ce qui reste **argument + tests**, et non preuve machine :
 
 ## 4. Validation empirique (ce qu'elle couvre réellement)
 
-* `python -m unittest discover -s tests -v` exécute **131 tests** : normalisation
+* `python -m unittest discover -s tests -v` exécute **147 tests** : normalisation
   et chargement du dictionnaire, transitions, admissibilité des chemins,
   garde-fou d'affichage, cas limites, comparaison à l'oracle, CLI de bout en
   bout (codes de sortie du contrat, `--arbre`, déterminisme à graine de hachage
@@ -142,8 +142,12 @@ entrées. Ils ne couvrent pas non plus le dictionnaire lui-même (choix
   calcul délégué au binaire prouvé, avec revérification et exigence
   d'égalité à la DP ; tout désaccord est un échec bruyant (code 3).
 * **L'exécutable `mots_verifie` n'est pas `mots.py`.** Son moteur est prouvé,
-  mais la lecture du fichier, l'analyse des arguments et l'affichage sont du
-  code Lean non prouvé. Il ne certifie pas non plus le dictionnaire : il fait
+  son prédicat d'acceptation `a-z` est prouvé égal au prédicat formalisé
+  (`isSigmaWord_eq_isSigmaWordB`), mais la lecture du fichier, l'analyse des
+  arguments et l'affichage restent du code Lean non prouvé (contrats et
+  tests d'interface : `docs/interfaces-rapport.md`, Phase 6 — ordre des
+  validations aligné sur Python, mot absent → 2, hors domaine avant
+  chargement). Il ne certifie pas non plus le dictionnaire : il fait
   confiance au fichier qu'on lui donne. Comme pour tout développement Lean
   compilé, le **compilateur et le runtime** font partie de la chaîne de
   confiance ; la preuve garantit l'énoncé, pas le comportement du code machine

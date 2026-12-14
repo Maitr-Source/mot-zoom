@@ -441,10 +441,16 @@ du jeu (§4) ni la définition d'optimalité (§6.1).
     `a-z` après normalisation, dictionnaire introuvable/vide ou illisible,
     `--strict` non satisfait). `3` : échec du contrôle interne d'admissibilité
     (ne doit jamais arriver ; s'il arrive, aucune suite n'est présentée).
-    Python (historiquement 1/2) et Lean (`mots_verifie`) sont alignés sur ce
+     Python (historiquement 1/2) et Lean (`mots_verifie`) sont alignés sur ce
      contrat. Résolution du dictionnaire Python sans `--dico`, dans l'ordre :
      `mots_fr.txt`, `words.txt`, `dico.txt`, chacun cherché d'abord à côté du
-     script puis dans le répertoire courant.
+     script puis dans le répertoire courant. **Précedence des validations**
+     (figée en Phase 6, identique dans les deux CLI) : les validations sur
+     les seuls arguments priment sur l'accès au fichier — argument manquant,
+     `--min < 1`, `--plafond < 0`, mot hors `a-z` (code 2), puis hors domaine
+     (code 0 signalé), **avant** toute résolution/chargement du dictionnaire ;
+     les erreurs de dictionnaire (code 2) et `--strict` (code 2) viennent
+     ensuite. Conséquence : mot hors domaine + dictionnaire manquant → 0.
 11. **Mode certifié `--certifie` (Python).** Le calcul est délégué au binaire
     natif `mots_verifie` (moteur Lean prouvé `best`) sur le dictionnaire
     complet résolu ci-dessus — aucune clôture calculée en Python n'intervient.

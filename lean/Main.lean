@@ -1,4 +1,5 @@
 import Mots.Search
+import Mots.Spec
 import Mots.Verify
 
 /-!
@@ -13,8 +14,9 @@ Ce qui reste hors de la preuve (couche « de confiance », testée) :
 
 * le chargement du fichier (lecture, découpage des lignes, `trimAscii`,
   exclusion des lignes hors `a-z`) ;
-* l'analyse des arguments (`--dico`/`--min` sans valeur, `--min < 1`,
-  départ hors `a-z` → code de sortie 2) ;
+* l'analyse des arguments (`--dico`/`--min` sans valeur ou `--dico`
+  suivi d'un autre drapeau, `--min < 1`, mot absent ou hors `a-z` → code 2 ;
+  le hors-domaine est signalé (code 0) avant tout chargement du fichier) ;
 * l'affichage.
 
 La suite calculée est **revérifiée à l'exécution** (`verifier`) : départ,
@@ -46,6 +48,14 @@ la spécification : l'exécutable ne traite que des mots déjà normalisés). -/
 def isSigmaWord (s : String) : Bool :=
   s.toList.all fun c => 'a' ≤ c && c ≤ 'z'
 
+/-- Le prédicat `a-z` des chaînes est exactement le prédicat calculable
+formalisé (`Mots.isSigmaWordB`, `Mots.isSigmaWordB_eq_true`) : l'acceptation
+des entrées par l'exécutable est la notion prouvée `SigmaWord` sur les mots. -/
+theorem isSigmaWord_eq_isSigmaWordB (s : String) :
+    isSigmaWord s = Mots.isSigmaWordB s.toList := by
+  simp [isSigmaWord, Mots.isSigmaWordB, List.all_eq_true, decide_eq_true_eq,
+    Bool.and_eq_true]
+
 /-- Charge un dictionnaire (un mot par ligne). Les lignes vides et celles qui
 contiennent un caractère hors `a-z` sont exclues (contrat §10.4 de la
 spécification) : le `Finset` obtenu est inclus dans `Σ*`. -/
@@ -70,7 +80,9 @@ structure Options where
 def parseArgs (args : List String) : Except String Options :=
   let rec go : List String → Options → Except String Options
     | [], o => .ok o
-    | "--dico" :: f :: rest, o => go rest { o with dico := f }
+    | "--dico" :: f :: rest, o =>
+        if f.take 2 == "--" then .error "--dico attend un chemin de dictionnaire"
+        else go rest { o with dico := f }
     | "--dico" :: [], _ => .error "--dico attend un chemin de dictionnaire"
     | "--min" :: n :: rest, o =>
         match n.toNat? with
@@ -98,10 +110,18 @@ def main (args : List String) : IO Unit := do
       if o.minLen < 1 then
         IO.eprintln "--min doit être un entier supérieur ou égal à 1."
         IO.Process.exit 2
+      -- Précedence figée (même contrat que `mots.py`, §10.10) : les
+      -- validations sur les seuls arguments priment sur l'accès au fichier.
+      if o.mot.isEmpty then
+        IO.eprintln "usage : mots_verifie <mot> [--dico FICHIER] [--min N] [--strict]"
+        IO.Process.exit 2
       if !isSigmaWord o.mot then
         IO.eprintln s!"« {o.mot} » n'est pas composé uniquement de lettres (a-z)."
         IO.Process.exit 2
       let start := o.mot.toList
+      if start.length < o.minLen then
+        IO.println s!"Mot hors domaine : sa longueur ({start.length}) est inferieure a la longueur minimale demandee ({o.minLen})."
+        return
       let D ← try loadDict o.dico catch e => do
         IO.eprintln s!"Dictionnaire illisible : {o.dico} ({e})"
         IO.Process.exit 2
@@ -110,9 +130,6 @@ def main (args : List String) : IO Unit := do
         IO.Process.exit 2
       IO.println s!"Dictionnaire : {o.dico} ({D.card} mots)"
       IO.println s!"Mot de depart : « {o.mot} » ({start.length} lettres)"
-      if start.length < o.minLen then
-        IO.println s!"Mot hors domaine : sa longueur ({start.length}) est inferieure a la longueur minimale demandee ({o.minLen})."
-        return
       let S := insert start D
       let t0 ← IO.monoMsNow
       let r := best D o.minLen (S.card - 1) start {start}

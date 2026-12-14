@@ -124,6 +124,26 @@ class TestCliEntreesInvalides(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("aucun mot exploitable", erreur)
 
+    def test_hors_domaine_avant_chargement_code0(self):
+        # Précedence figée (Phase 6) : les validations sur les seuls
+        # arguments priment sur l'accès au dictionnaire.
+        code, sortie, _ = _executer(
+            ["ab", "--min", "3", "--dico", "inexistant_xyz.txt"], None)
+        self.assertEqual(code, 0)
+        self.assertIn("hors domaine", sortie)
+
+    def test_min_non_entier_code2(self):
+        code, _, erreur = _executer(["abc", "--min", "abc"], PETIT_DICO)
+        self.assertEqual(code, 2)
+
+    def test_dico_sans_valeur_code2(self):
+        code, _, _ = _executer(["abc", "--dico"], None)
+        self.assertEqual(code, 2)
+
+    def test_mot_espace_interieur_code2(self):
+        code, _, _ = _executer(["a b"], PETIT_DICO)
+        self.assertEqual(code, 2)
+
     def test_chargeur_illisible_code2(self):
         # Régression anomalie B : charger_dictionnaire sur un chemin absent
         # (FileNotFoundError, même branche que PermissionError/OSError) doit

@@ -30,7 +30,7 @@
 | Équivalence de l'algorithme optimisé démontrée | **prouvée** (`bestDP_eq_best`) |
 | Correspondance implémentation ↔ spécification établie | **chemin certifié établi en Phase 4** (`mots_verifie` + `mots.py --certifie`) ; chemin Python par défaut : testé/audité |
 | Normalisation des données vérifiée | contrat `parseDict`/Σ prouvé (Phase 5) ; `ν` testée, Unicode épinglé avec garde |
-| Interfaces et conversions vérifiées | contrat + tests CLI ; anomalies A/B corrigées en Phase 2 ; audit complet Phase 6 |
+| Interfaces et conversions vérifiées | audit complet + contrats + tests des deux CLI (Phase 6, `docs/interfaces-rapport.md`) |
 | Intégrité du dictionnaire documentée | SHA-256 figé + test d'intégrité (Phase 5) ; source non épinglée |
 | Absence d'hypothèses cachées | énoncés centraux relus en Phase 1 ; revue Phase 3 |
 | Trusted Computing Base documentée | `docs/trust-boundary.md` ; inventaire Phase 8 |
@@ -285,3 +285,61 @@
   source Lexique non épinglée par hash ; un futur CPython/Unicode imposera
   une mise à jour documentée (le test de garde la rendra bruyante).
 - **Décision :** Phase 5 terminée ; en attente de validation pour la Phase 6.
+
+## Phase 6 — Certification des interfaces et des entrées-sorties
+
+- **Objectif :** vérifier toute la chaîne d'exécution des deux CLI —
+  parsing, conversions, validation, transmission au moteur, sérialisation,
+  affichage, codes de retour, erreurs, encodage, environnements supportés ;
+  formaliser lorsque possible, contrats précis + tests sinon.
+  Rapport complet : `docs/interfaces-rapport.md`.
+- **État initial :** contrats de codes alignés (0/2/3) mais **ordre des
+  validations divergent** : `mots_verifie` sans argument ou hors domaine
+  chargeait d'abord le dictionnaire (échec trompeur, ou ~12 min d'attente
+  avec le dictionnaire par défaut) ; `--dico --min` consommait un drapeau
+  comme nom de fichier côté Lean.
+- **Travaux réalisés :**
+  - **Précedence figée et alignée dans les deux CLI** (spécification
+    §10.10 complétée) : validations pures sur arguments (mot absent,
+    `--min < 1`, `--plafond < 0`, incompatibilités, hors `a-z` → 2 ; hors
+    domaine → 0 signalé) **avant** tout accès au dictionnaire ; puis
+    erreurs de dictionnaire (2), puis `--strict` (2). Conséquence assumée :
+    mot hors domaine + dictionnaire manquant → 0 (avant : 2).
+  - **`lean/Main.lean`** : mot absent → usage + code 2 immédiats ;
+    contrôle hors-domaine avant `loadDict` ; garde `--dico` suivi d'un
+    drapeau (`--` en préfixe) → erreur claire ; lemme
+    `isSigmaWord_eq_isSigmaWordB` reliant le prédicat `a-z` exécutable
+    au prédicat formalisé `Mots.isSigmaWordB` (prouvé par compilation).
+  - **`mots.py`** : bloc hors-domaine déplacé avant la résolution/chargement
+    du dictionnaire (aucune autre sémantique changée).
+  - **Divergence chargeurs documentée** (inchangée, fail-safe en mode
+    `--certifie`) : Python normalise les lignes (majuscules incluses),
+    Lean exclut toute ligne hors `a-z`.
+- **Fichiers modifiés :** `lean/Main.lean` (ordre des validations, garde
+  `--dico`, lemme-pont, import `Mots.Spec`), `mots.py` (ordre hors-domaine),
+  `tests/test_lean_cli.py` (nouveau, 12 tests), `tests/test_cli.py` (+4 tests),
+  `docs/interfaces-rapport.md` (nouveau), `docs/specification.md` (§10.10),
+  `docs/lean.md`, `docs/trust-boundary.md`, `docs/certification.md`,
+  `README.md`, ce fichier. **Théorèmes ajoutés :** `isSigmaWord_eq_isSigmaWordB`
+  (dans `Main.lean`, vérifié par le build ; hors liste d'axiomes qui
+  couvre les modules `Mots.*`). Aucun théorème existant modifié.
+- **Hypothèses utilisées :** contrat 0/2/3 figé (§10.10) ; format de sortie
+  numéroté du moteur = contrat de sérialisation consommé par `--certifie`.
+- **Commandes et résultats réels :**
+  - Sondes avant correction : exe sans argument depuis un cwd sans
+    dictionnaire → « illisible » trompeur ; `ab --min 3` + dico manquant
+    → 2 au lieu de 0 ; `--dico --min 2` → message confus (tous code 2/erronés).
+  - Sondes après correction : sans argument → usage, **2** immédiat ;
+    hors domaine + dico manquant → **0** signalé (Python et Lean) ;
+    `--dico --min` → erreur claire, 2.
+  - `lake build mots_verifie` OK (lemme-pont inclus) ; `lake build` inchangé.
+  - `python -B -m unittest discover -s tests` → **147 tests OK**
+    (131 + 12 CLI Lean + 4 CLI Python).
+- **Anomalies détectées :** les trois divergences ci-dessus, corrigées et
+  verrouillées par tests. Limite documentée : écriture sur stdout fermé
+  (`| head`) → exception runtime des deux côtés (pas de faux résultat) ;
+  hors contrat 0/2/3, environnement console visé.
+- **Risques résiduels :** parsing/affichage restent du code non prouvé
+  (surface courte, testée) ; environnements supportés = ceux épinglés
+  (CPython 3.10.11/3.12, Lean 4.36.0 natif Windows/Linux via CI).
+- **Décision :** Phase 6 terminée ; en attente de validation pour la Phase 7.

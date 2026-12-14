@@ -255,8 +255,8 @@ Ce qui est couvert par la chaîne de confiance :
 | Partie | Statut |
 |---|---|
 | Recherche de la suite | **prouvée** : c'est `Mots.best` (`optimal`, `optimal_longest`) |
-| Lecture du fichier, découpage, `trimAscii` | code non prouvé, courte surface |
-| Analyse des arguments (`--dico`, `--min`, `--strict`) | code non prouvé |
+| Lecture du fichier, découpage, `trimAscii` | code non prouvé, courte surface ; contrat `parseDict` formalisé (Phase 5) |
+| Analyse des arguments (`--dico`, `--min`, `--strict`) | code non prouvé, testé de bout en bout (`tests/test_lean_cli.py`) ; validations pures avant chargement (Phase 6) ; prédicat `a-z` prouvé égal au prédicat formalisé (`isSigmaWord_eq_isSigmaWordB`) |
 | Affichage | code non prouvé |
 | Contrôle final de la suite | `verifier` (Bool) : départ, `Nodup`, cibles dans `D`, longueurs, transitions `stepB` ; **prouvé correct** par `verifier_sound` (si `verifier` accepte, la suite satisfait `PathFrom`) |
 

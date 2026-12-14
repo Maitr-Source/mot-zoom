@@ -569,6 +569,15 @@ def main():
     if not (mot.isascii() and mot.isalpha()):
         _sortir_entree_invalide(f"« {args.mot} » n'est pas compose uniquement de lettres (a-z).")
 
+    # Précedence figée (§10.10) : les validations sur les seuls arguments
+    # (dont le hors-domaine, signalé avec le code 0) priment sur l'accès au
+    # dictionnaire — aucun chargement n'est tenté dans ce cas.
+    if len(mot) < args.min:
+        print()
+        print(f"Mot hors domaine : sa longueur ({len(mot)}) est inferieure")
+        print(f"a la longueur minimale demandee ({args.min}).")
+        return
+
     chemin_dico = trouver_dico(args.dico)
     mots = charger_dictionnaire(chemin_dico, args.min)
     if not mots:
@@ -585,12 +594,6 @@ def main():
             _sortir_entree_invalide(f"« {mot} » est absent du dictionnaire (option --strict).")
         print(f"  (attention : « {mot} » n'est pas dans le dictionnaire,")
         print("   mais les mots obtenus devront, eux, y etre)")
-
-    if len(mot) < args.min:
-        print()
-        print(f"Mot hors domaine : sa longueur ({len(mot)}) est inferieure")
-        print(f"a la longueur minimale demandee ({args.min}).")
-        return
 
     profondeur = len(mots) + 100
     meilleure = _executer_pile_geante(lambda: jeu.meilleure_suite(mot), profondeur)
