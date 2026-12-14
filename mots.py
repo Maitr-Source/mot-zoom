@@ -69,6 +69,7 @@ import shutil
 import subprocess
 import sys
 import argparse
+import hashlib
 import threading
 import unicodedata
 from pathlib import Path
@@ -107,6 +108,46 @@ def _sortir_echec_interne(message):
     sys.exit(3)
 
 
+def _sha256_hex_attendu(valeur, option):
+    """Valide (purement, avant tout accès fichier) un SHA-256 attendu :
+    64 chiffres hexadécimaux. Retourne la forme minuscule, ou None."""
+    if valeur is None:
+        return None
+    v = valeur.strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", v):
+        _sortir_entree_invalide(
+            f"{option} attend un SHA-256 de 64 chiffres hexadecimaux.")
+    return v
+
+
+def _sha256_fichier(chemin):
+    """SHA-256 d'un fichier, lu par blocs (le binaire moteur fait ~150 Mio)."""
+    h = hashlib.sha256()
+    with open(chemin, "rb") as fichier:
+        for bloc in iter(lambda: fichier.read(1 << 20), b""):
+            h.update(bloc)
+    return h.hexdigest()
+
+
+def _verifier_moteur_sha256(moteur, attendu):
+    """Authentifie le binaire moteur avant exécution (Phase 3 du plan de
+    certification de bout en bout) : si un SHA-256 est épinglé via
+    `--moteur-sha256`, tout autre binaire est refusé (code 2, rien n'est
+    exécuté ni certifié). Sans épinglage, comportement historique."""
+    if attendu is None:
+        return
+    try:
+        obtenu = _sha256_fichier(moteur)
+    except OSError as erreur:
+        _sortir_entree_invalide(
+            f"Moteur certifie illisible : {moteur} "
+            f"({erreur.strerror or erreur})")
+    if obtenu != attendu:
+        _sortir_entree_invalide(
+            f"Moteur refuse : SHA-256 obtenu {obtenu}, attendu {attendu} "
+            "(--moteur-sha256) ; aucun calcul certifie effectue.")
+
+
 def _trouver_moteur(chemin_explicite):
     """Localise le binaire certifié `mots_verifie` (moteur Lean prouvé).
 
@@ -139,13 +180,21 @@ def _trouver_moteur(chemin_explicite):
 
 def _suite_depuis_sortie_moteur(sortie):
     """Extrait la suite des lignes numérotées («  3. cine ») de la sortie
-    du moteur certifié. Tout autre format donne une liste vide, traitée
-    comme un échec (code 3) par l'appelant."""
+    du moteur certifié, **strictement** : la numérotation doit commencer
+    à 1 et progresser sans trou ni doublon, et chaque mot doit être en
+    `a-z`. Toute autre forme donne une liste vide, traitée comme un
+    échec (code 3) par l'appelant (parseur total, Phase 3 du plan)."""
     suite = []
+    attendu = 1
     for ligne in sortie.splitlines():
-        correspondance = re.match(r"\s*\d+\.\s+(\S+)\s*$", ligne)
-        if correspondance:
-            suite.append(correspondance.group(1))
+        correspondance = re.match(r"\s*(\d+)\.\s+(\S+)\s*$", ligne)
+        if not correspondance:
+            continue
+        if (int(correspondance.group(1)) != attendu
+                or not re.fullmatch(r"[a-z]+", correspondance.group(2))):
+            return []
+        suite.append(correspondance.group(2))
+        attendu += 1
     return suite
 
 
@@ -255,29 +304,36 @@ def trouver_dico(chemin):
     )
 
 
+def charger_dictionnaire_octets(contenu, longueur_min):
+    """Charge les mots depuis des octets déjà lus en mémoire (une seule
+    lecture : le SHA-256 éventuellement vérifié porte sur ces mêmes
+    octets, sans fenêtre TOCTOU entre contrôle et parsing). Les octets
+    indécodables en UTF-8 sont remplacés puis filtrés par le test `a-z`."""
+    mots = set()
+    for ligne in contenu.decode("utf-8", errors="replace").splitlines():
+        mot = ligne.strip()
+        if not mot:
+            continue
+        mot = normaliser(mot) if not mot.isascii() else mot.lower()
+        if len(mot) >= longueur_min and mot.isascii() and mot.isalpha():
+            mots.add(mot)
+    return mots
+
+
 def charger_dictionnaire(chemin, longueur_min):
     """Charge les mots (minuscules, sans accents, a-z) de longueur >= longueur_min.
 
     Toute erreur d'ouverture ou de lecture (fichier absent, permission
     refusée, répertoire, erreur disque) est une entrée invalide au sens du
     contrat §10.10 : message sur stderr et code de sortie 2, jamais de
-    traceback non contrôlé. Les octets indécodables en UTF-8 sont remplacés
-    (`errors="replace"`) puis filtrés par le test `a-z` ci-dessous.
+    traceback non contrôlé.
     """
-    mots = set()
     try:
-        with open(chemin, encoding="utf-8", errors="replace") as fichier:
-            for ligne in fichier:
-                mot = ligne.strip()
-                if not mot:
-                    continue
-                mot = normaliser(mot) if not mot.isascii() else mot.lower()
-                if len(mot) >= longueur_min and mot.isascii() and mot.isalpha():
-                    mots.add(mot)
+        contenu = Path(chemin).read_bytes()
     except OSError as erreur:
         _sortir_entree_invalide(
             f"Dictionnaire illisible : {chemin} ({erreur.strerror or erreur})")
-    return mots
+    return charger_dictionnaire_octets(contenu, longueur_min)
 
 
 def signature(mot):
@@ -543,6 +599,14 @@ def main():
     parseur.add_argument("--moteur",
                          help="chemin du binaire mots_verifie "
                               "(défaut : lean/.lake/build/bin/)")
+    parseur.add_argument("--moteur-sha256",
+                         help="SHA-256 attendu du binaire moteur "
+                              "(--certifie) : tout autre binaire est "
+                              "refusé avant exécution (code 2)")
+    parseur.add_argument("--dico-sha256",
+                         help="SHA-256 attendu du dictionnaire, calculé "
+                              "sur les octets effectivement lus ; "
+                              "divergence -> code 2")
     args = parseur.parse_args()
 
     if not args.mot:
@@ -563,6 +627,14 @@ def main():
             "--certifie et --arbre sont incompatibles : --arbre est un "
             "affichage énumératif non certifié.")
 
+    if args.moteur_sha256 is not None and not args.certifie:
+        _sortir_entree_invalide(
+            "--moteur-sha256 exige --certifie : il authentifie le moteur "
+            "avant délégation.")
+    # Validations pures des formes SHA-256 (avant tout accès fichier).
+    sha_moteur_attendu = _sha256_hex_attendu(args.moteur_sha256, "--moteur-sha256")
+    sha_dico_attendu = _sha256_hex_attendu(args.dico_sha256, "--dico-sha256")
+
     mot = normaliser(args.mot)
     if not mot:
         _sortir_entree_invalide("Mot vide.")
@@ -579,7 +651,23 @@ def main():
         return
 
     chemin_dico = trouver_dico(args.dico)
-    mots = charger_dictionnaire(chemin_dico, args.min)
+    if sha_dico_attendu is not None:
+        # Lecture unique : le hash porte sur les octets effectivement
+        # parsés ensuite (pas de fenêtre TOCTOU, Phase 4 du plan).
+        try:
+            contenu_dico = chemin_dico.read_bytes()
+        except OSError as erreur:
+            _sortir_entree_invalide(
+                f"Dictionnaire illisible : {chemin_dico} "
+                f"({erreur.strerror or erreur})")
+        obtenu = hashlib.sha256(contenu_dico).hexdigest()
+        if obtenu != sha_dico_attendu:
+            _sortir_entree_invalide(
+                f"Dictionnaire refuse : SHA-256 obtenu {obtenu}, "
+                f"attendu {sha_dico_attendu} (--dico-sha256).")
+        mots = charger_dictionnaire_octets(contenu_dico, args.min)
+    else:
+        mots = charger_dictionnaire(chemin_dico, args.min)
     if not mots:
         _sortir_entree_invalide(f"Le dictionnaire {chemin_dico} ne contient aucun mot exploitable.")
 
@@ -613,6 +701,7 @@ def main():
         # résultat est revérifié ici et doit coïncider avec la DP Python.
         # Tout désaccord => échec bruyant (code 3), rien n'est certifié.
         moteur = _trouver_moteur(args.moteur)
+        _verifier_moteur_sha256(moteur, sha_moteur_attendu)
         suite_certifiee = _executer_moteur_certifie(
             moteur, mot, chemin_dico, args.min, args.strict)
         problemes_cert = verifier_suite(

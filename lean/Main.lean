@@ -104,6 +104,18 @@ def parseArgs (args : List String) : Except String Options :=
         else .error s!"argument inattendu : {a}"
   go args {}
 
+/-- **Le contrôle interne ne peut pas échouer sur le chemin canonique**
+(plan de certification de bout en bout, Phase 2) : la suite du moteur au
+carburant utilisé par `main` est admissible (`optimal`) et tout chemin
+admissible est accepté (`verifier_complete`). Le code 3 de `main` est
+donc prouvé inatteignable sur ce chemin (hors incidents IO). -/
+theorem verifier_best_canonical (D : Finset Word) (m : Nat) (start : Word) :
+    verifier D m start
+      (best D m ((insert start D).card - 1) start {start}) = true :=
+  verifier_complete (optimal D m start).1
+
+#print axioms verifier_best_canonical
+
 /-- Point d'entrée. -/
 def main (args : List String) : IO Unit := do
   match parseArgs args with

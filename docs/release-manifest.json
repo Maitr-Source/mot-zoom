@@ -1,0 +1,13 @@
+{
+  "dictionnaire": {
+    "chemin": "mots_fr.txt",
+    "sha256": "910e5e381b81ea272286a0c7c9101e48dcfa85190ac1ff308397f00231b77beb"
+  },
+  "git_head": "4fa7d67d0b58dd92707acde34e0690252545b55c",
+  "mathlib_rev": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "moteur": {
+    "chemin": "lean\\.lake\\build\\bin\\mots_verifie.exe",
+    "sha256": "3c614253a66d241e703130124c79fd0de8ea18a778d0c12a59fb47ffb1f25365"
+  },
+  "toolchain": "leanprover/lean4:v4.36.0"
+}

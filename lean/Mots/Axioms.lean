@@ -25,6 +25,8 @@ Exécution : `lake env lean Mots/Axioms.lean`
 #print axioms Mots.optimal
 #print axioms Mots.optimal_longest
 #print axioms Mots.verifier_sound
+#print axioms Mots.chainOk_complete
+#print axioms Mots.verifier_complete
 #print axioms Mots.ge_antisymm
 #print axioms Mots.bestDP_valid
 #print axioms Mots.bestDP_dominates
@@ -51,8 +53,9 @@ Exécution : `lake env lean Mots/Axioms.lean`
 
 Théorèmes importants précédemment non contrôlés directement
 (inventaire : `docs/audit-mathematique-preuves.md` §1). Total des
-contrôles directs dans ce fichier : 53, plus 1 dans `lean/Main.lean`
-(`isSigmaWord_eq_isSigmaWordB`, hors bibliothèque). -/
+contrôles directs dans ce fichier : 55, plus 2 dans `lean/Main.lean`
+(`isSigmaWord_eq_isSigmaWordB`, `verifier_best_canonical`, hors
+bibliothèque). -/
 
 #print axioms Mots.parseDict_subset_sigma
 #print axioms Mots.parseDict_length_ge

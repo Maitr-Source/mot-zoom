@@ -11,6 +11,13 @@ Le théorème `verifier_sound` établit que ce contrôle **n'accepte que des
 suites admissibles** : si `verifier` renvoie `true`, la suite satisfait
 `PathFrom`. C'est une garantie sur le contrôle lui-même ; l'optimalité de la
 suite, elle, est établie par `Mots.optimal`.
+
+Réciproquement, `verifier_complete` (plan de certification de bout en
+bout, Phase 2) établit qu'**il n'accepte pas à tort de rejet** : toute
+suite admissible est acceptée. Avec `optimal`, il s'ensuit que le
+contrôle interne de l'exécutable ne peut pas échouer sur la suite du
+moteur au carburant canonique (le code 3 de `Main` est prouvé mort sur
+ce chemin).
 -/
 
 namespace Mots
@@ -62,5 +69,52 @@ theorem verifier_sound {D : Finset Word} {m : Nat} {start : Word} {r : List Word
         intro hxs
         exact hnotmem (hxs ▸ hx)
       simpa [Finset.mem_singleton] using hxstart
+
+/-- Chaque élément de la queue d'une chaîne est la cible d'une transition. -/
+theorem exists_step_of_mem_tail {D : Finset Word} {m : Nat} :
+    ∀ {l : List Word}, l.IsChain (Step D m) → ∀ {x : Word}, x ∈ l.tail →
+      ∃ a, Step D m a x
+  | [], _, _, hx => by simp at hx
+  | [_], _, _, hx => by simp at hx
+  | a :: b :: rest, h, _, hx => by
+      obtain ⟨hstep, hchain⟩ := List.isChain_cons_cons.mp h
+      have hx' : _ ∈ b :: rest := hx
+      rw [List.mem_cons] at hx'
+      cases hx' with
+      | inl hxb => subst hxb; exact ⟨a, hstep⟩
+      | inr hxrest => exact exists_step_of_mem_tail hchain hxrest
+
+/-- Réciproque de `chainOk_sound` : toute chaîne de transitions passe
+le contrôle `chainOk`. -/
+theorem chainOk_complete {D : Finset Word} {m : Nat} :
+    ∀ {l : List Word}, l.IsChain (Step D m) → chainOk D m l = true
+  | [], _ => rfl
+  | [_], _ => rfl
+  | a :: b :: rest, h => by
+      obtain ⟨hstep, hchain⟩ := List.isChain_cons_cons.mp h
+      simp only [chainOk, Bool.and_eq_true]
+      exact ⟨stepB_iff.mpr hstep, chainOk_complete hchain⟩
+
+/-- **Complétude du contrôle** : toute suite admissible est acceptée
+par `verifier` (pas de rejet à tort). -/
+theorem verifier_complete {D : Finset Word} {m : Nat} {start : Word} {r : List Word}
+    (h : PathFrom D m {start} start r) :
+    verifier D m start r = true := by
+  cases r with
+  | nil =>
+      obtain ⟨-, hhead, -⟩ := h
+      simp at hhead
+  | cons w rest =>
+      obtain ⟨-, hhead, hnodup, -, hchain⟩ := h
+      have hw : w = start := by simpa using hhead
+      subst hw
+      have hall : rest.all (fun x => decide (x ∈ D) && decide (m ≤ x.length)) = true := by
+        rw [List.all_eq_true]
+        intro x hx
+        obtain ⟨_, -, hxD, hxlen⟩ :=
+          exists_step_of_mem_tail hchain hx
+        simp [hxD, hxlen]
+      simp only [verifier, Bool.and_eq_true, decide_eq_true_eq]
+      exact ⟨⟨⟨by simp, hnodup⟩, hall⟩, chainOk_complete hchain⟩
 
 end Mots
