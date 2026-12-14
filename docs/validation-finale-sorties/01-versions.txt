@@ -1,0 +1,20 @@
+$ git rev-parse HEAD  (exit 0)
+441d55a02ebc49f838d7aec4938ae30fdc536890
+
+$ git status --porcelain  (exit 0)
+?? .xdgcache/
+
+$ lean --version  (exit 0)
+Lean (version 4.36.0, x86_64-w64-windows-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+
+$ lake --version  (exit 0)
+Lake version 5.0.0-src+611c117 (Lean version 4.36.0)
+
+$ python --version  (exit 0)
+Python 3.10.11
+
+$ cat lean/lean-toolchain
+leanprover/lean4:v4.36.0
+
+mathlib rev = fc4f59e577feb1a4956671bc04ac18aaaf8cd842 (manifest)
+OS = Windows_NT ; plateforme python = win32
