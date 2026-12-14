@@ -382,9 +382,35 @@ du jeu (§4) ni la définition d'optimalité (§6.1).
    Du côté Lean, l'exécutable exige des entrées déjà normalisées : tout mot
    du fichier ou le mot de départ contenant un caractère hors `a-z` est
    rejeté/exclu par le chargeur (contrat vérifié par tests de bout en bout).
+
+   *Précision Phase 5 (comportements figés et testés).* Caractères acceptés
+   au sortir de `ν` : exactement `a-z`. La casse est abaissée par
+   `str.lower()` **avant** NFD (donc `İ` U+0130 → `i` + point combinant
+   `Mn` retiré → `i` ; `É` → `e`). Les formes précomposées et combinantes
+   sont équivalentes (`e` + U+0301 → `e`) ; une entrée composée uniquement
+   de marques `Mn` se normalise en chaîne vide (erreur code 2 pour le
+   départ). Ne sont **pas** translittérés (NFD canonique, pas de
+   compatibilité) : `œ`, `æ`, `ß`, `ﬁ` — ils font échouer `ν`. Les espaces
+   internes survivent à `ν` et font échouer le filtre (départ) ou excluent
+   la ligne (dictionnaire) ; seuls les espaces de bord sont retirés. Un BOM
+   UTF-8 en tête de dictionnaire n'est pas retiré : la première ligne est
+   exclue (le dictionnaire fourni n'a pas de BOM — intégrité vérifiée par
+   `tests/test_dictionnaire_reel.py` : SHA-256 épinglé, format trié/unique/
+   `a-z`/longueur ≥ 2). Versions Unicode de référence : **13.0.0**
+   (CPython 3.10.11, développement local) et **15.0.0** (CPython 3.12, CI) —
+   un test de garde (`test_version_unicode_figee`) échoue si l'interpréteur
+   diverge sans mise à jour de ce document. Le contrat de parsing « lignes
+   déjà normalisées → `Finset` inclus dans `Σ*`, mots `≥ m`, doublons
+   fusionnés » est formalisé en Lean (`parseDict`, `mem_parseDict`,
+   `parseDict_subset_sigma`, `parseDict_length_ge`, prédicat calculable
+   `isSigmaWordB`/`isSigmaWordB_eq_true`) et le corollaire groupé
+   domaine+alphabet est `optimal_spec_sigma` ; `ν` elle-même reste testée.
 5. **Dictionnaire réel.** `D_2 = mots_fr.txt`, figé par SHA-256
    (`910e5e381b81ea272286a0c7c9101e48dcfa85190ac1ff308397f00231b77beb`,
-   85 574 mots). Toute autre valeur de `m` au chargement filtre `D_2` à
+   85 574 mots, format vérifié par test : un mot par ligne, triés, uniques,
+   `a-z`, longueur ≥ 2 ; source Lexique 3.83 via
+   `tools/build_dictionnaire.py`, non épinglée par hash — seul le produit
+   est figé). Toute autre valeur de `m` au chargement filtre `D_2` à
    `|w| ≥ m` (Python) — le modèle Lean, lui, reçoit un `Finset` quelconque
    et applique `m` dans `Step` ; les deux lectures coïncident sur les suites.
 6. **Variante stricte.** `--strict` exige `s ∈ D` ; sinon erreur de code 2

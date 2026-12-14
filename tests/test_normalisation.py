@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import unicodedata
 import unittest
 
 from mots import charger_dictionnaire, normaliser, sans_accents
@@ -83,6 +84,30 @@ class TestNormaliser(unittest.TestCase):
         resultat = normaliser("a\u00a0b")  # espace insécable
         self.assertFalse(resultat.isascii())
 
+    def test_sequence_combinante_equivaut_a_la_forme_precomposee(self):
+        # « e » + accent aigu combinant (U+0301) se normalise comme « é ».
+        self.assertEqual(normaliser("e\u0301"), "e")
+        self.assertEqual(normaliser("cafe\u0301"), "cafe")
+
+    def test_i_turc_a_point_national(self):
+        # « İ » (U+0130) : lower() donne « i » + point combinant (Mn), retiré.
+        self.assertEqual(normaliser("İ"), "i")
+
+    def test_eszett_et_ligature_fi_non_translitteres(self):
+        # NFD ne décompose ni « ß » ni « ﬁ » (compatibilité, pas canonique).
+        self.assertFalse(normaliser("ß").isascii())
+        self.assertFalse(normaliser("ﬁ").isascii())
+
+    def test_marques_combinantes_seules_donnent_vide(self):
+        self.assertEqual(normaliser("\u0301\u0302"), "")
+
+    def test_version_unicode_figee(self):
+        # Les données Unicode font partie de l'environnement reproductible
+        # (docs/specification.md §10.4) : référence 13.0.0 (CPython 3.10.11,
+        # local), 15.0.0 (CPython 3.12, CI). Tout autre écart doit être un
+        # changement documenté, pas un accident silencieux.
+        self.assertIn(unicodedata.unidata_version, {"13.0.0", "15.0.0"})
+
 
 class TestChargerDictionnaire(unittest.TestCase):
     def _charger(self, contenu, longueur_min=2):
@@ -137,6 +162,25 @@ class TestChargerDictionnaire(unittest.TestCase):
     def test_retourne_un_ensemble(self):
         dico = self._charger("ab\nba\n")
         self.assertIsInstance(dico, set)
+
+    def test_fichier_crlf_et_derniere_ligne_sans_retour(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            chemin = os.path.join(dossier, "dico.txt")
+            with open(chemin, "wb") as fichier:
+                fichier.write(b"ab\r\ncd\r\nef")  # CRLF + pas de \n final
+            dico = charger_dictionnaire(chemin, 2)
+        self.assertEqual(dico, {"ab", "cd", "ef"})
+
+    def test_bom_premiere_ligne_ecartee(self):
+        # Le BOM UTF-8 n'est pas retiré par strip() : la première ligne
+        # devient non-ASCII et est écartée (comportement figé et assumé :
+        # le dictionnaire fourni n'a pas de BOM, cf. test d'intégrité).
+        with tempfile.TemporaryDirectory() as dossier:
+            chemin = os.path.join(dossier, "dico.txt")
+            with open(chemin, "wb") as fichier:
+                fichier.write(b"\xef\xbb\xbfab\ncd\n")
+            dico = charger_dictionnaire(chemin, 2)
+        self.assertEqual(dico, {"cd"})
 
 
 if __name__ == "__main__":

@@ -43,3 +43,6 @@ Exécution : `lake env lean Mots/Axioms.lean`
 #print axioms Mots.bestDP_short_start_canonical
 #print axioms Mots.pathFrom_short_start_eq
 #print axioms Mots.best_empty_dict
+#print axioms Mots.isSigmaWordB_eq_true
+#print axioms Mots.mem_parseDict
+#print axioms Mots.optimal_spec_sigma

@@ -10,9 +10,9 @@
 ## État général (au 2026-12-14, après Phase 2)
 
 - **Algorithme certifié au niveau modèle** : `Mots.optimal`,
-  `Mots.bestDP_eq_best`, `Mots.optimal_spec` — 30 théorèmes contrôlés par
+  `Mots.bestDP_eq_best`, `Mots.optimal_spec` — 33 théorèmes contrôlés par
   `lean/Mots/Axioms.lean`, axiomes `[propext, Classical.choice, Quot.sound]`
-  uniquement, aucun `sorryAx` (revérifié en Phase 3).
+  uniquement, aucun `sorryAx` (revérifié en Phase 5).
 - **Implémentation Python** : audit de code + tests différentiels
   exhaustifs (petit domaine) ; **aucune preuve machine sur CPython**.
   La Phase 4 doit décider et établir l'architecture qui ferme cet écart.
@@ -29,9 +29,9 @@
 | Optimalité / correction / exhaustivité / terminaison démontrées | **prouvées** (modèle) |
 | Équivalence de l'algorithme optimisé démontrée | **prouvée** (`bestDP_eq_best`) |
 | Correspondance implémentation ↔ spécification établie | **chemin certifié établi en Phase 4** (`mots_verifie` + `mots.py --certifie`) ; chemin Python par défaut : testé/audité |
-| Normalisation des données vérifiée | testée ; formalisation Phase 5 |
-| Interfaces et conversions vérifiées | contrat + tests CLI ; anomalies A/B corrigées en Phase 2 |
-| Intégrité du dictionnaire documentée | SHA-256 figé et revérifié ; source non épinglée (Phase 5) |
+| Normalisation des données vérifiée | contrat `parseDict`/Σ prouvé (Phase 5) ; `ν` testée, Unicode épinglé avec garde |
+| Interfaces et conversions vérifiées | contrat + tests CLI ; anomalies A/B corrigées en Phase 2 ; audit complet Phase 6 |
+| Intégrité du dictionnaire documentée | SHA-256 figé + test d'intégrité (Phase 5) ; source non épinglée |
 | Absence d'hypothèses cachées | énoncés centraux relus en Phase 1 ; revue Phase 3 |
 | Trusted Computing Base documentée | `docs/trust-boundary.md` ; inventaire Phase 8 |
 | Compilation reproductible | pipeline CI écrit ; exécution GitHub à prouver (Phase 9) |
@@ -222,3 +222,66 @@
   contrats Phase 6). La DP Python reste exécutée par CPython dans le
   chemin par défaut, sans preuve machine.
 - **Décision :** Phase 4 terminée ; en attente de validation pour la Phase 5.
+
+## Phase 5 — Formalisation des traitements des données
+
+- **Objectif :** définir précisément caractères acceptés, normalisation,
+  accents, casse, invalides, version Unicode ; démontrer que la
+  normalisation respecte la spécification dans la mesure du possible ;
+  dictionnaire : source, intégrité par hash, format, parsing, doublons,
+  corruption — en distinguant correction de l'algorithme et exactitude
+  du contenu.
+- **État initial :** `ν` testée sur les cas courants ; contrat de parsing
+  décrit en prose ; intégrité du dictionnaire vérifiée manuellement
+  (SHA-256) mais non gardée par test ; version Unicode documentée sans garde.
+- **Travaux réalisés :**
+  - **Lean (contrat d'entrée formalisé, `Mots/Spec.lean`)** : prédicat
+    calculable `isSigmaWordB` + `isSigmaWordB_eq_true` (pendant de
+    `Main.isSigmaWord`) ; `parseDict` (sélection `Σ` + longueur `≥ m`,
+    doublons fusionnés par le `Finset`) + `mem_parseDict`,
+    `parseDict_subset_sigma`, `parseDict_length_ge` ; corollaire groupé
+    `optimal_spec_sigma` (domaine + Σ ⇒ `SpecPath` tout sur `Σ` et `≥ m`).
+    `ν` elle-même (NFD/`Mn`/casse, données Unicode de l'interpréteur)
+    n'est pas formalisable raisonnablement en Lean : statut « spécifiée
+    précisément + testée », sans équivalent prouvé — assumé explicitement.
+  - **Python (comportements figés par tests)** : séquence combinante
+    équivaut à la précomposée ; `İ`→`i` ; `ß`/`ﬁ` non translittérés ;
+    marques seules → vide ; CRLF et dernière ligne sans retour acceptés ;
+    BOM en tête → première ligne exclue (assumé, dictionnaire fourni sans BOM) ;
+    octets invalides → exclusion (déjà couvert) ; doublons fusionnés (déjà couvert).
+  - **Version Unicode figée** : 13.0.0 (CPython 3.10.11 local) et 15.0.0
+    (CPython 3.12 CI), garde par test `test_version_unicode_figee` —
+    toute divergence future casse le test et exige une mise à jour documentée.
+  - **Intégrité du dictionnaire** : nouveau `tests/test_dictionnaire_reel.py`
+    (SHA-256 épinglé revérifié à chaque suite ; format : 85 574 lignes
+    triées, uniques, `a-z`, longueur ≥ 2). Source : Lexique 3.83
+    (`tools/build_dictionnaire.py`, URL documentée, **non épinglée par
+    hash** — seul le produit est figé ; le contenu linguistique reste un
+    choix éditorial, pas une propriété certifiée).
+- **Fichiers modifiés :** `lean/Mots/Spec.lean` (+5 théorèmes/définitions),
+  `lean/Mots/Axioms.lean` (33 théorèmes), `tests/test_normalisation.py`
+  (+5 tests), `tests/test_dictionnaire_reel.py` (nouveau, 2 tests),
+  `docs/specification.md` (§10.4–10.5 précisés), `docs/lean.md`,
+  `docs/certification.md`, `docs/trust-boundary.md`, `README.md`, ce fichier.
+  **Théorèmes ajoutés :** `isSigmaWordB_eq_true`, `mem_parseDict`,
+  `parseDict_subset_sigma`, `parseDict_length_ge`, `optimal_spec_sigma`.
+- **Hypothèses utilisées :** les deux chargeurs implémentent le contrat
+  `parseDict` sur des lignes déjà normalisées (implémentations testées,
+  Phase 6) ; `ν` = minuscules (`lower`) puis NFD puis retrait `Mn`, échec
+  hors `Σ` — définitionnelle côté Python, dépendante des données Unicode.
+- **Commandes et résultats réels :**
+  - Sondes préalables : `İ`→`i`, combinant→base, marques seules→vide,
+    `ß`/`ﬁ` non-ASCII, BOM→1re ligne exclue, CRLF/fin sans retour OK,
+    Unicode locale 13.0.0.
+  - `lake build` OK ; axiomes : **33 lignes**, `[propext, Classical.choice,
+    Quot.sound]` (sauf `isSigmaWordB_eq_true` : sous-ensemble),
+    `sorryAx`/`ofReduceBool` : 0.
+  - `python -B -m unittest discover -s tests` → **131 tests OK**
+    (122 + 5 normalisation + 2 chargeur + 2 intégrité).
+- **Anomalies détectées :** aucune anomalie de code ; deux comportements
+  auparavant implicites sont désormais figés et documentés (exclusion de
+  la 1re ligne si BOM ; dépendance aux données Unicode épinglée avec garde).
+- **Risques résiduels :** `ν` non prouvée (impossible raisonnablement) ;
+  source Lexique non épinglée par hash ; un futur CPython/Unicode imposera
+  une mise à jour documentée (le test de garde la rendra bruyante).
+- **Décision :** Phase 5 terminée ; en attente de validation pour la Phase 6.

@@ -247,4 +247,73 @@ theorem best_empty_dict {m : Nat} (fuel : Nat) {w : Word} {vis : Finset Word} :
       have hvD := (step_of_mem_successorsL hv).2.1
       simp at hvD
 
+/-! ## Contrat d'entrée : prédicat `a-z` calculable et parsing du dictionnaire
+
+Les deux chargeurs (Python `charger_dictionnaire`, Lean `loadDict`) mettent
+en œuvre le même contrat sur les lignes déjà normalisées : ne garder que
+les mots sur `Σ = {a..z}` de longueur au moins `m`, les doublons étant
+fusionnés par le `Finset`/`set`. La normalisation `ν` elle-même (NFD,
+catégorie `Mn`, casse) dépend des données Unicode de l'interpréteur et
+n'est pas formalisable raisonnablement ici : elle est spécifiée en
+`docs/specification.md` §10.4 et testée. Ce qui est formalisé ci-dessous
+est le contrat que les entrées doivent satisfaire après `ν`. -/
+
+/-- Test calculable « mot sur `a-z` », pendant exécutable de `SigmaWord`
+(celui que `Main.isSigmaWord` applique aux chaînes). -/
+def isSigmaWordB (w : Word) : Bool :=
+  w.all fun c => decide ('a' ≤ c ∧ c ≤ 'z')
+
+theorem isSigmaWordB_eq_true {w : Word} :
+    isSigmaWordB w = true ↔ SigmaWord w := by
+  simp [isSigmaWordB, SigmaWord]
+
+/-- Parsing d'un dictionnaire déjà normalisé : sélection des lignes sur
+`Σ` de longueur au moins `m`, doublons fusionnés par le `Finset` — le
+contrat commun des deux chargeurs, au niveau du modèle. -/
+def parseDict (lines : List Word) (m : Nat) : Finset Word :=
+  (lines.filter fun w => isSigmaWordB w && decide (m ≤ w.length)).toFinset
+
+theorem mem_parseDict {lines : List Word} {m : Nat} {w : Word} :
+    w ∈ parseDict lines m ↔ w ∈ lines ∧ SigmaWord w ∧ m ≤ w.length := by
+  simp [parseDict, isSigmaWordB_eq_true]
+
+/-- Tout mot produit par `parseDict` est sur `Σ`… -/
+theorem parseDict_subset_sigma {lines : List Word} {m : Nat} :
+    ∀ w ∈ parseDict lines m, SigmaWord w :=
+  fun w hw => (mem_parseDict.mp hw).2.1
+
+/-- …et de longueur au moins `m` : un dictionnaire parsé est donc dans le
+domaine de la spécification (tous les mots `≥ m`, queue dans `D`). -/
+theorem parseDict_length_ge {lines : List Word} {m : Nat} :
+    ∀ w ∈ parseDict lines m, m ≤ w.length :=
+  fun w hw => (mem_parseDict.mp hw).2.2
+
+/-- Corollaire groupé domaine + alphabet : sous `|start| ≥ m`, départ et
+dictionnaire sur `Σ`, la suite calculée est un `SpecPath` dont **tous**
+les mots sont sur `Σ` et de longueur au moins `m`. -/
+theorem optimal_spec_sigma (D : Finset Word) (m : Nat) (start : Word)
+    (hstart : m ≤ start.length) (hSigmaStart : SigmaWord start)
+    (hSigmaD : ∀ x ∈ D, SigmaWord x) :
+    SpecPath D m start (best D m ((insert start D).card - 1) start {start}) ∧
+    ∀ x ∈ best D m ((insert start D).card - 1) start {start},
+      SigmaWord x ∧ m ≤ x.length := by
+  have hopt := optimal D m start
+  have hreach := hopt.1.toReach
+  obtain ⟨hpath, -⟩ := optimal_spec D m start hstart
+  refine ⟨hpath, ?_⟩
+  set r := best D m ((insert start D).card - 1) start {start} with hr_def
+  obtain ⟨hhead, -, -, -, -⟩ := hpath
+  obtain ⟨a, t, hr_eq⟩ := List.exists_cons_of_ne_nil
+    (show r ≠ [] from by
+      intro hr0; rw [hr0] at hhead; simp at hhead)
+  rw [hr_eq] at hhead hreach
+  have ha : a = start := by simpa using hhead
+  subst ha
+  intro x hx
+  rw [hr_eq, List.mem_cons] at hx
+  rcases hx with rfl | hx
+  · exact ⟨hSigmaStart, hstart⟩
+  · exact ⟨hreach.sigmaWord hSigmaStart hSigmaD x (List.mem_cons_of_mem _ hx),
+      hreach.length_ge x (by simpa using hx)⟩
+
 end Mots

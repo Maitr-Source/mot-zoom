@@ -51,7 +51,7 @@ lake env lean Mots/Axioms.lean
 | `Mots/Reference.lean` | Rend `best` exécutable sur de petits dictionnaires (`lake env lean --run`) ; les trois exemples sont aussi des théorèmes prouvés par `decide`. |
 | `Check.lean` | Exécute `best` sur la clôture atteignable du mot (`clotures/<mot>.txt`) et affiche la suite, à comparer à `mots.py`. |
 | `Main.lean` | Exécutable natif `mots_verifie` : même moteur `Mots.best`, analyse d'arguments, validation des entrées (`a-z`, `--min ≥ 1`), vérification d'admissibilité à l'exécution. |
-| `Mots/Axioms.lean` | `#print axioms` sur 30 théorèmes. |
+| `Mots/Axioms.lean` | `#print axioms` sur 33 théorèmes. |
 
 ## 3. Le modèle
 
@@ -161,6 +161,8 @@ terminaison structurelle.
 | `best_short_start` / `best_short_start_canonical` / `bestDP_short_start_canonical` | Hors domaine (`\|start\| < m`) : aucun successeur, le résultat est exactement `[start]` (pour tout carburant pour `best`). |
 | `pathFrom_short_start_eq` | Hors domaine, `[start]` est le **seul** chemin admissible du modèle. |
 | `best_empty_dict` | Dictionnaire vide : aucun successeur, le résultat est `[start]`. |
+| `isSigmaWordB_eq_true`, `mem_parseDict` | Contrat d'entrée formalisé : le prédicat `a-z` calculable (`isSigmaWordB`, pendant de `Main.isSigmaWord`) et le parsing « lignes normalisées → `Finset` sur `Σ`, mots `≥ m`, doublons fusionnés » (`parseDict`, commun aux deux chargeurs). |
+| `optimal_spec_sigma` | Corollaire groupé : sous domaine + départ et dictionnaire sur `Σ`, la suite calculée est un `SpecPath` dont tous les mots sont sur `Σ` et `≥ m`. |
 
 Pourquoi `|insert start D| - 1` suffit : tout mot d'un chemin appartient à
 `insert start D` (`Reach.mem`), et les mots sont deux à deux distincts

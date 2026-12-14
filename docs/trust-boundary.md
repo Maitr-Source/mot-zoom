@@ -54,6 +54,7 @@ Les théorèmes sont énoncés dans `Mots/Search.lean` et contrôlés par
 | `Reach.sigmaWord`, `sigma_lex_iff` | Sur l'alphabet `a-z` : fermeture des chemins et ordre lexicographique conformes à la spécification. |
 | `best_short_start`, `pathFrom_short_start_eq`, `best_empty_dict` | Cas limites : hors domaine (`|start| < m`) ou `D = ∅`, aucun successeur ; résultat `[start]`, seul chemin admissible du modèle. |
 | `verifier_sound` | Tout résultat accepté par le contrôleur exécutable `verifier` est admissible. |
+| `isSigmaWordB_eq_true`, `mem_parseDict`, `parseDict_subset_sigma`, `parseDict_length_ge`, `optimal_spec_sigma` | Contrat d'entrée après normalisation : prédicat `a-z` calculable, parsing « lignes → `Finset` sur `Σ`, mots `≥ m`, doublons fusionnés » formalisé ; corollaire domaine+alphabet. La normalisation `ν` (NFD/`Mn`/casse) elle-même reste testée, version Unicode épinglée (13.0.0 local / 15.0.0 CI, test de garde). |
 
 Cela couvre les exigences de correction, d'absence de répétition, de
 terminaison et d'optimalité du plan pour l'**algorithme de référence** et
@@ -91,7 +92,7 @@ Ce qui reste **argument + tests**, et non preuve machine :
 
 ## 4. Validation empirique (ce qu'elle couvre réellement)
 
-* `python -m unittest discover -s tests -v` exécute **122 tests** : normalisation
+* `python -m unittest discover -s tests -v` exécute **131 tests** : normalisation
   et chargement du dictionnaire, transitions, admissibilité des chemins,
   garde-fou d'affichage, cas limites, comparaison à l'oracle, CLI de bout en
   bout (codes de sortie du contrat, `--arbre`, déterminisme à graine de hachage
