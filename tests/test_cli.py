@@ -15,8 +15,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
-from mots import _executer_pile_geante, charger_dictionnaire
+import mots
+from mots import _executer_pile_geante, _suite_depuis_sortie_moteur, charger_dictionnaire
 
 RACINE = Path(__file__).resolve().parent.parent
 PROGRAMME = RACINE / "mots.py"
@@ -178,3 +181,75 @@ class TestPileGeante(unittest.TestCase):
         code, sortie, erreur = _executer(["a" * 1100], dico)
         self.assertEqual(code, 0, msg=erreur)
         self.assertIn("1098 operation(s)", sortie)
+
+
+def _moteur_reel():
+    nom = "mots_verifie.exe" if sys.platform.startswith("win") else "mots_verifie"
+    candidat = RACINE / "lean" / ".lake" / "build" / "bin" / nom
+    return candidat if candidat.is_file() else None
+
+
+class TestCliCertifie(unittest.TestCase):
+    """Chemin certifié (--certifie) : délégation au moteur Lean prouvé."""
+
+    def test_parseur_sortie_moteur(self):
+        sortie = "Dictionnaire : x (3 mots)\n\n  1. abc\n  2. ab\n  3. ba\n\nResultat : 2 operation(s)\n"
+        self.assertEqual(_suite_depuis_sortie_moteur(sortie), ["abc", "ab", "ba"])
+        self.assertEqual(_suite_depuis_sortie_moteur("rien\n"), [])
+
+    def test_moteur_introuvable_code2(self):
+        code, _, erreur = _executer(
+            ["abc", "--certifie", "--moteur", "moteur_inexistant_xyz"], PETIT_DICO)
+        self.assertEqual(code, 2)
+        self.assertIn("Moteur certifie introuvable", erreur)
+
+    def test_certifie_arbre_incompatible_code2(self):
+        code, _, erreur = _executer(["abc", "--certifie", "--arbre"], PETIT_DICO)
+        self.assertEqual(code, 2)
+        self.assertIn("incompatibles", erreur)
+
+    @unittest.skipUnless(_moteur_reel() is not None, "binaire mots_verifie absent")
+    def test_certifie_equivalent_moteur_reel(self):
+        code, sortie, erreur = _executer(["abc", "--certifie"], PETIT_DICO)
+        self.assertEqual(code, 0, msg=erreur)
+        self.assertIn("certifiée", sortie)
+        self.assertIn("1. abc", sortie)
+
+    def _main_avec_faux_moteur(self, resultat_moteur):
+        """Exécute main() en processus avec un moteur simulé (subprocess.run
+        remplacé) ; retourne le SystemExit levée ou None si succès."""
+        with tempfile.TemporaryDirectory() as dossier:
+            dico = Path(dossier) / "dico.txt"
+            dico.write_text(PETIT_DICO, encoding="utf-8")
+            faux_moteur = Path(dossier) / "moteur"
+            faux_moteur.write_text("", encoding="utf-8")
+            argv = ["mots.py", "abc", "--dico", str(dico), "--certifie",
+                    "--moteur", str(faux_moteur)]
+            with mock.patch.object(sys, "argv", argv), \
+                    mock.patch.object(mots.subprocess, "run",
+                                      return_value=resultat_moteur):
+                try:
+                    mots.main()
+                except SystemExit as sortie_e:
+                    return sortie_e
+            return None
+
+    def test_desaccord_moteur_code3(self):
+        # Suite admissible mais tronquée (« abc » seul) != DP (« abc, ab, ba »).
+        faux = SimpleNamespace(returncode=0, stdout="  1. abc\n", stderr="")
+        sortie_e = self._main_avec_faux_moteur(faux)
+        self.assertIsNotNone(sortie_e)
+        self.assertEqual(sortie_e.code, 3)
+
+    def test_suite_moteur_inadmissible_code3(self):
+        faux = SimpleNamespace(
+            returncode=0, stdout="  1. abc\n  2. zzz\n", stderr="")
+        sortie_e = self._main_avec_faux_moteur(faux)
+        self.assertIsNotNone(sortie_e)
+        self.assertEqual(sortie_e.code, 3)
+
+    def test_echec_moteur_code3(self):
+        faux = SimpleNamespace(returncode=2, stdout="", stderr="boom")
+        sortie_e = self._main_avec_faux_moteur(faux)
+        self.assertIsNotNone(sortie_e)
+        self.assertEqual(sortie_e.code, 3)

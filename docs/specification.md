@@ -416,6 +416,18 @@ du jeu (§4) ni la définition d'optimalité (§6.1).
     `--strict` non satisfait). `3` : échec du contrôle interne d'admissibilité
     (ne doit jamais arriver ; s'il arrive, aucune suite n'est présentée).
     Python (historiquement 1/2) et Lean (`mots_verifie`) sont alignés sur ce
-    contrat. Résolution du dictionnaire Python sans `--dico`, dans l'ordre :
-    `mots_fr.txt`, `words.txt`, `dico.txt`, chacun cherché d'abord à côté du
-    script puis dans le répertoire courant.
+     contrat. Résolution du dictionnaire Python sans `--dico`, dans l'ordre :
+     `mots_fr.txt`, `words.txt`, `dico.txt`, chacun cherché d'abord à côté du
+     script puis dans le répertoire courant.
+11. **Mode certifié `--certifie` (Python).** Le calcul est délégué au binaire
+    natif `mots_verifie` (moteur Lean prouvé `best`) sur le dictionnaire
+    complet résolu ci-dessus — aucune clôture calculée en Python n'intervient.
+    La suite reçue est revérifiée dans Python (`verifier_suite`) et doit être
+    **identique** à celle de la DP Python : moteur indisponible → code 2 ;
+    moteur en échec, suite inadmissible ou désaccord → code 3, et aucune
+    suite n'est présentée comme certifiée. `--certifie` est incompatible avec
+    `--arbre` (code 2). Hors domaine, le comportement du point 10 s'applique
+    sans délégation (aucun optimum de spécification n'existe). Le chemin
+    par défaut (DP Python) reste le chemin rapide **non certifié** au premier
+    degré ; l'architecture est documentée dans
+    `docs/architecture-correspondance.md`.

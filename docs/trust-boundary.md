@@ -9,7 +9,7 @@
 | Question | Réponse |
 |---|---|
 | Y a-t-il une preuve formelle machine-vérifiée ? | **Oui, pour le modèle et l'algorithme de référence Lean** (`lean/Mots/*.lean`). |
-| Le fichier `mots.py` est-il certifié ? | **Non.** C'est le **Niveau A** du plan : la référence Lean est certifiée, Python est comparé à cette référence par des tests. Le Niveau B (génération de code) n'est réalisé que pour le **cœur de recherche** (`mots_verifie`) ; le Niveau C (vérification impérative) n'est pas réalisé. |
+| Le fichier `mots.py` est-il certifié ? | **Non, pas par défaut.** C'est le **Niveau A** : la référence Lean est certifiée, Python est comparé à cette référence par des tests. Le **Niveau B** est réalisé pour le cœur (`mots_verifie`, moteur `Mots.best` prouvé) et accessible depuis Python via `--certifie` (délégation + revérification). Le Niveau C (Dafny) a été écarté en Phase 4. |
 | Existe-t-il un exécutable au moteur prouvé ? | **Oui** : `mots_verifie`, compilé depuis `lean/Main.lean`, appelle exactement `Mots.best`. La lecture du dictionnaire, les arguments et l'affichage restent hors preuve. |
 | Le programme est-il testé ? | Oui : oracle exhaustif indépendant + tests unitaires + vérification croisée sur le vrai dictionnaire. |
 | La suite affichée est-elle contrôlée à l'exécution ? | Oui, `verifier_suite()` vérifie l'admissibilité avant affichage et provoque une erreur si elle est violée. |
@@ -60,9 +60,13 @@ terminaison et d'optimalité du plan pour l'**algorithme de référence** et
 pour l'**algorithme de la DP Python** (voir §3).
 
 **Portée.** Ces théorèmes certifient les algorithmes `best`/`bestDP` du
-modèle Lean. Ils ne certifient **pas** que le code Python exécuté implémente
+modèle Lean et, par compilation native, le binaire `mots_verifie`.
+Ils ne certifient **pas** que le code Python exécuté implémente
 fidèlement `bestDP` (audit de code + tests exhaustifs, §3–4), ni la
-normalisation Unicode, ni le dictionnaire.
+normalisation Unicode, ni le dictionnaire. Le mode `mots.py --certifie`
+délègue le calcul au binaire prouvé et revérifie son résultat
+(architecture : `docs/architecture-correspondance.md`) ; le chemin par
+défaut de `mots.py` reste non certifié au premier degré.
 
 ## 3. Ce qui repose encore sur un argument, pas sur une preuve machine
 
@@ -87,7 +91,7 @@ Ce qui reste **argument + tests**, et non preuve machine :
 
 ## 4. Validation empirique (ce qu'elle couvre réellement)
 
-* `python -m unittest discover -s tests -v` exécute **115 tests** : normalisation
+* `python -m unittest discover -s tests -v` exécute **122 tests** : normalisation
   et chargement du dictionnaire, transitions, admissibilité des chemins,
   garde-fou d'affichage, cas limites, comparaison à l'oracle, CLI de bout en
   bout (codes de sortie du contrat, `--arbre`, déterminisme à graine de hachage
@@ -130,9 +134,12 @@ entrées. Ils ne couvrent pas non plus le dictionnaire lui-même (choix
 
 ## 5. Ce qui n'est pas couvert
 
-* **`mots.py` n'est pas formellement relié à Lean.** Aucun test, même
-  exhaustif sur un petit domaine, ne démontre une équivalence pour toutes les
-  entrées. C'est la limite du Niveau A.
+* **Le chemin par défaut de `mots.py` n'est pas formellement relié à
+  Lean.** Aucun test, même exhaustif sur un petit domaine, ne démontre
+  une équivalence pour toutes les entrées : c'est la limite du Niveau A.
+  Le mode `--certifie` (Phase 4) établit la correspondance pour le
+  calcul délégué au binaire prouvé, avec revérification et exigence
+  d'égalité à la DP ; tout désaccord est un échec bruyant (code 3).
 * **L'exécutable `mots_verifie` n'est pas `mots.py`.** Son moteur est prouvé,
   mais la lecture du fichier, l'analyse des arguments et l'affichage sont du
   code Lean non prouvé. Il ne certifie pas non plus le dictionnaire : il fait
@@ -165,8 +172,8 @@ entrées. Ils ne couvrent pas non plus le dictionnaire lui-même (choix
 | Niveau | Contenu | État |
 |---|---|---|
 | **A** | Référence certifiée en Lean, Python testé contre elle | **Atteint** |
-| **B** | Génération de code exécutable depuis Lean | **Partiel** : `mots_verifie` est généré depuis `Mots.best` (moteur prouvé) ; I/O et interface non prouvées |
-| **C** | Vérification d'une implémentation impérative (Dafny) | Non réalisé |
+| **B** | Génération de code exécutable depuis Lean | **Partiel, chemin certifié établi** : `mots_verifie` est généré depuis `Mots.best` (moteur prouvé ; `bestDP` mesuré ~2× plus lent, non retenu) ; `mots.py --certifie` délègue à ce binaire avec revérification fail-safe ; I/O et interface restent en couche de confiance testée |
+| **C** | Vérification d'une implémentation impérative (Dafny) | Non réalisé — écarté en Phase 4 (double chaîne de preuve, correspondance finale interrompue au runtime cible) |
 
 > **Ne jamais présenter le Niveau A comme une preuve formelle du fichier
 > Python.** C'est précisément ce que le plan interdit.

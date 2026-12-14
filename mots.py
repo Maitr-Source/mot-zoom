@@ -19,6 +19,8 @@ Utilisation :
     python mots.py chien
     python mots.py chien --arbre          (affiche toutes les suites possibles)
     python mots.py chien --strict         (exige le mot de depart au dictionnaire)
+    python mots.py chien --certifie       (moteur Lean prouve : delegue le calcul
+                                           a mots_verifie, puis revérifie)
     python mots.py chien --min 3          (longueur minimale des mots)
     python mots.py chien --dico autre.txt --stats
 
@@ -62,6 +64,9 @@ d'anagrammes.  Avec le dictionnaire fourni, la plus grande classe fait 9
 mots, soit au pire quelques centaines de milliers d'états.
 """
 
+import re
+import shutil
+import subprocess
 import sys
 import argparse
 import threading
@@ -94,6 +99,80 @@ def _sortir_entree_invalide(message):
     """
     print(message, file=sys.stderr)
     sys.exit(2)
+
+
+def _sortir_echec_interne(message):
+    """Échec de contrôle interne : message sur stderr, code de sortie 3."""
+    print(message, file=sys.stderr)
+    sys.exit(3)
+
+
+def _trouver_moteur(chemin_explicite):
+    """Localise le binaire certifié `mots_verifie` (moteur Lean prouvé).
+
+    Ordre : chemin explicite (`--moteur`), puis
+    `lean/.lake/build/bin/mots_verifie[.exe]` à côté du script, puis le
+    `PATH`. Un moteur introuvable est une erreur d'environnement signalée
+    comme une entrée invalide (code 2) : sans moteur, rien ne peut être
+    présenté comme certifié.
+    """
+    nom = "mots_verifie.exe" if sys.platform.startswith("win") else "mots_verifie"
+    if chemin_explicite:
+        p = Path(chemin_explicite).expanduser()
+        if not p.is_file():
+            _sortir_entree_invalide(
+                f"Moteur certifie introuvable : {p} "
+                "(construire avec : cd lean && lake build mots_verifie)")
+        return p
+    ici = Path(__file__).resolve().parent
+    for candidat in (ici / "lean" / ".lake" / "build" / "bin" / nom, ici / nom):
+        if candidat.is_file():
+            return candidat
+    trouve = shutil.which("mots_verifie")
+    if trouve:
+        return Path(trouve)
+    _sortir_entree_invalide(
+        "Moteur certifie introuvable : construire le binaire avec "
+        "`cd lean && lake build mots_verifie`, ou indiquer son chemin "
+        "avec --moteur.")
+
+
+def _suite_depuis_sortie_moteur(sortie):
+    """Extrait la suite des lignes numérotées («  3. cine ») de la sortie
+    du moteur certifié. Tout autre format donne une liste vide, traitée
+    comme un échec (code 3) par l'appelant."""
+    suite = []
+    for ligne in sortie.splitlines():
+        correspondance = re.match(r"\s*\d+\.\s+(\S+)\s*$", ligne)
+        if correspondance:
+            suite.append(correspondance.group(1))
+    return suite
+
+
+def _executer_moteur_certifie(moteur, mot, chemin_dico, longueur_min, strict):
+    """Délègue le calcul au moteur certifié sur le dictionnaire complet
+    (aucune clôture calculée en Python dans cette chaîne) et retourne la
+    suite qu'il affiche. Tout échec du moteur est un échec interne (code 3).
+    """
+    commande = [str(moteur), mot, "--dico", str(chemin_dico),
+                "--min", str(longueur_min)]
+    if strict:
+        commande.append("--strict")
+    try:
+        resultat = subprocess.run(commande, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace")
+    except OSError as erreur:
+        _sortir_echec_interne(
+            f"ERREUR : impossible d'executer le moteur certifie ({erreur}).")
+    if resultat.returncode != 0:
+        _sortir_echec_interne(
+            f"ERREUR : le moteur certifie a echoue (code {resultat.returncode}) : "
+            f"{resultat.stderr.strip()}")
+    suite = _suite_depuis_sortie_moteur(resultat.stdout)
+    if not suite:
+        _sortir_echec_interne(
+            "ERREUR : aucune suite dans la sortie du moteur certifie.")
+    return suite
 
 
 def _executer_pile_geante(fonction, profondeur_estimee):
@@ -458,6 +537,12 @@ def main():
                          help="nombre max de suites affichees avec --arbre")
     parseur.add_argument("--stats", action="store_true",
                          help="afficher des statistiques de recherche")
+    parseur.add_argument("--certifie", action="store_true",
+                         help="déléguer le calcul au moteur Lean certifié "
+                              "(mots_verifie), puis revérifier son résultat")
+    parseur.add_argument("--moteur",
+                         help="chemin du binaire mots_verifie "
+                              "(défaut : lean/.lake/build/bin/)")
     args = parseur.parse_args()
 
     if not args.mot:
@@ -472,6 +557,11 @@ def main():
 
     if args.plafond < 0:
         _sortir_entree_invalide("--plafond doit etre un entier superieur ou egal a 0.")
+
+    if args.certifie and args.arbre:
+        _sortir_entree_invalide(
+            "--certifie et --arbre sont incompatibles : --arbre est un "
+            "affichage énumératif non certifié.")
 
     mot = normaliser(args.mot)
     if not mot:
@@ -513,6 +603,27 @@ def main():
             print(f"  - {probleme}")
         sys.exit(3)
 
+    certifie = False
+    if args.certifie:
+        # Chemin certifié (option B, docs/architecture-correspondance.md) :
+        # le moteur Lean prouvé calcule sur le dictionnaire complet ; son
+        # résultat est revérifié ici et doit coïncider avec la DP Python.
+        # Tout désaccord => échec bruyant (code 3), rien n'est certifié.
+        moteur = _trouver_moteur(args.moteur)
+        suite_certifiee = _executer_moteur_certifie(
+            moteur, mot, chemin_dico, args.min, args.strict)
+        problemes_cert = verifier_suite(
+            jeu, suite_certifiee, mot, exiger_depart=args.strict)
+        if problemes_cert:
+            _sortir_echec_interne(
+                "ERREUR : la suite du moteur certifie n'est pas admissible : "
+                + " ; ".join(problemes_cert))
+        if suite_certifiee != meilleure:
+            _sortir_echec_interne(
+                "ERREUR : desaccord entre le moteur certifie et la DP Python "
+                f"(moteur : {suite_certifiee} ; DP : {meilleure}).")
+        certifie = True
+
     if len(meilleure) == 1:
         print("Aucune operation possible : ce mot est deja une impasse.")
     else:
@@ -521,7 +632,11 @@ def main():
         print(f"Resultat : {len(meilleure) - 1} operation(s), "
               f"de « {meilleure[0]} » a « {meilleure[-1]} » "
               f"({len(meilleure[-1])} lettre(s)).")
-        print("Suite optimale exacte (aucun budget, aucun resultat tronque).")
+        if certifie:
+            print("Suite optimale exacte certifiée : moteur Lean prouvé "
+                  "(mots_verifie), revérifiée et identique à la DP Python.")
+        else:
+            print("Suite optimale exacte (aucun budget, aucun resultat tronque).")
 
     if args.stats:
         print(f"Etats examines : {jeu.etats_examines}")

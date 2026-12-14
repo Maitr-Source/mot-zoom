@@ -43,6 +43,7 @@ python mots.py chien
 | `--strict` | exige que le mot de départ soit lui-même dans le dictionnaire |
 | `--dico FICHIER` | utilise un autre dictionnaire (un mot par ligne) |
 | `--stats` | affiche le nombre d'états explorés |
+| `--certifie` | délègue le calcul au moteur Lean prouvé (`mots_verifie` compilé par `lake build mots_verifie`) puis revérifie son résultat ; voir `docs/architecture-correspondance.md` |
 
 ## Pourquoi le résultat est exact
 
@@ -194,7 +195,7 @@ python tests/scan_all_words.py           # admissibilité sur les 85 574 départ
 python tests/find_counterexample_v1.py   # réfute l'optimalité de v1
 ```
 
-* `unittest` : **115 tests** (normalisation et chargement du dictionnaire,
+* `unittest` : **122 tests** (normalisation et chargement du dictionnaire,
   transitions, admissibilité des chemins, garde-fou d'affichage, comparaison
   à l'oracle, cas limites, CLI de bout en bout — codes de sortie, `--arbre`,
   déterminisme — et comparaison **exhaustive** à l'oracle sur tous les petits

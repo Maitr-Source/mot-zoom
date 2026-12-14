@@ -28,7 +28,7 @@
 | Spécification mathématique complète | §10 figée (`docs/specification.md`) ; revue Phase 3 |
 | Optimalité / correction / exhaustivité / terminaison démontrées | **prouvées** (modèle) |
 | Équivalence de l'algorithme optimisé démontrée | **prouvée** (`bestDP_eq_best`) |
-| Correspondance implémentation ↔ spécification établie | testée/auditée ; **à établir en Phase 4** |
+| Correspondance implémentation ↔ spécification établie | **chemin certifié établi en Phase 4** (`mots_verifie` + `mots.py --certifie`) ; chemin Python par défaut : testé/audité |
 | Normalisation des données vérifiée | testée ; formalisation Phase 5 |
 | Interfaces et conversions vérifiées | contrat + tests CLI ; anomalies A/B corrigées en Phase 2 |
 | Intégrité du dictionnaire documentée | SHA-256 figé et revérifié ; source non épinglée (Phase 5) |
@@ -160,3 +160,65 @@
   « terminaison » reste structurelle (définition par carburant) — aucune
   borne de complexité n'est revendiquée.
 - **Décision :** Phase 3 terminée ; en attente de validation pour la Phase 4.
+
+## Phase 4 — Correspondance entre l'algorithme prouvé et le logiciel exécuté
+
+- **Objectif :** comparer honnêtement A (vérification directe de Python),
+  B (moteur Lean certifié, Python en interface), C (Dafny) selon solidité,
+  maintenance, performance, complexité, surface de confiance,
+  reproductibilité ; choisir et mettre en œuvre l'architecture qui
+  établit la correspondance code exécuté ↔ modèle vérifié.
+  Étude complète : `docs/architecture-correspondance.md`.
+- **État initial :** `mots_verifie` (moteur `best`) existait mais sans
+  lien depuis `mots.py` ; correspondance Python = tests/audit (Niveau A).
+- **Analyse :** A irréaliste (pas de sémantique CPython vérifiable
+  raisonnable ; confiance déplacée, pas réduite). C écartée (double
+  chaîne de preuve Lean+Dafny, correspondance finale interrompue au
+  compilateur/runtime cible, outillage absent). **B retenue** :
+  le programme exécuté *est* la fonction prouvée compilée — la
+  correspondance moteur↔modèle est une identité.
+- **Travaux réalisés :**
+  - Choix du moteur Lean par mesure : `bestDP` essayé dans `Main.lean`
+    puis écarté — natif : `amuserais` 8 609 ms (`bestDP`) contre
+    4 598 ms (`best`) re-mesuré, résultats identiques. `bestDP` reste
+    le miroir prouvé de l'algorithme Python ; `Main.lean` inchangé
+    au final (aucun diff net sur ce fichier).
+  - `mots.py --certifie` (+`--moteur`) : délègue au binaire
+    `mots_verifie` sur le **dictionnaire complet** (aucune clôture
+    Python dans la chaîne), revérifie la suite reçue
+    (`verifier_suite`) et exige son égalité avec la DP Python.
+    Codes : moteur absent → 2 ; échec moteur / suite inadmissible /
+    désaccord → 3 (rien n'est alors présenté comme certifié) ;
+    incompatible avec `--arbre` → 2. Propriété fail-safe : un bug de
+    la DP Python peut bloquer le mode certifié, jamais produire une
+    sortie certifiée fausse.
+- **Fichiers modifiés :** `mots.py` (mode `--certifie`, helpers
+  `_trouver_moteur`/`_executer_moteur_certifie`/`_sortir_echec_interne`),
+  `tests/test_cli.py` (+7 tests), `docs/architecture-correspondance.md`
+  (nouveau), `docs/specification.md` (§10.11), `docs/trust-boundary.md`,
+  `docs/certification.md`, `README.md`, ce fichier.
+  **Théorèmes modifiés :** aucun (30 théorèmes, inchangés).
+- **Hypothèses utilisées :** chaîne de correspondance =
+  `optimal`/`bestDP_optimal`/`bestDP_eq_best`/`verifier_sound` (prouvés)
+  + compilation native Lean (TCB, Phase 8) + plomberie de délégation
+  revérifiée (fail-safe ci-dessus). Le chemin Python par défaut reste
+  explicitement non certifié au premier degré.
+- **Commandes et résultats réels :**
+  - Mesures natives (temps affichés par l'exécutable) : voir ci-dessus.
+  - `python mots.py chien --dico lean/clotures/chien.txt --certifie`
+    → chaîne certifiée affichée, code 0.
+  - Nouveaux tests `TestCliCertifie` : parseur de sortie, moteur
+    introuvable → 2, incompatibilité `--arbre` → 2, équivalence avec
+    le vrai binaire (skip si absent), et en processus avec moteur
+    simulé : désaccord → 3, suite inadmissible → 3, échec moteur → 3.
+  - `python -B -m unittest discover -s tests` → **122 tests OK**.
+  - `python -B tools/compare_lean.py` → aucune divergence (18 mots).
+  - `lake build` / `lake build mots_verifie` → OK (inchangés).
+- **Anomalies détectées :** aucune. Limite assumée : le mode certifié
+  hérite du chargement quadratique du `Finset` (~12 min sur le
+  dictionnaire complet) — mode de référence, pas le défaut rapide.
+- **Risques résiduels :** confiance transférée au compilateur Lean,
+  au runtime et à la couche I/O de `Main.lean` (inventaire Phase 8,
+  contrats Phase 6). La DP Python reste exécutée par CPython dans le
+  chemin par défaut, sans preuve machine.
+- **Décision :** Phase 4 terminée ; en attente de validation pour la Phase 5.
