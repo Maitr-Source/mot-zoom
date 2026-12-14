@@ -92,12 +92,24 @@ Ce qui reste **argument + tests**, et non preuve machine :
 
 ## 4. Validation empirique (ce qu'elle couvre réellement)
 
-* `python -m unittest discover -s tests -v` exécute **147 tests** : normalisation
+* `python -m unittest discover -s tests -v` exécute **157 tests** : normalisation
   et chargement du dictionnaire, transitions, admissibilité des chemins,
   garde-fou d'affichage, cas limites, comparaison à l'oracle, CLI de bout en
   bout (codes de sortie du contrat, `--arbre`, déterminisme à graine de hachage
   variable, chaîne de 1 099 maillons) et comparaison **exhaustive** à l'oracle
   sur tous les petits dictionnaires bornés (~570 000 cas, 0 divergence).
+* `tests/test_properties.py` (Mission 2, Phase 7) vérifie des énoncés
+  universels sur des générations reproductibles (graines fixes) :
+  idempotence de `normaliser`, invariants du chargeur sur fichier sale,
+  indépendance à l'ordre des lignes, reproductibilité inter-instances,
+  invariants des suites sur dictionnaires aléatoires seedés ; gardes
+  déterministes de performance par nombre d'états épinglé sur le vrai
+  dictionnaire (`amuserais` : 104 états, `partiels` : 259 états, instance
+  fraîche) et mots de longueur maximale (21 lettres, isolés).
+* `tests/test_differential_lean.py` (Phase 7) compare, sur 24 petits
+  dictionnaires aléatoires seedés, la suite du moteur Lean natif à la DP
+  Python et à l'oracle exhaustif (accord triple). Échantillon génératif,
+  pas équivalence prouvée.
 * `tests/test_reference_comparison.py` compare `mots.py` à un oracle
   exhaustif indépendant sur de petits dictionnaires (y compris le départage
   des ex æquo).

@@ -110,6 +110,15 @@ class TestLeanCli(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("--strict", erreur)
 
+    def test_dictionnaire_vide_suite_triviale(self):
+        # Divergence assumée avec mots.py (qui rejette un dictionnaire vide
+        # par code 2) : le moteur, fidèle au modèle, rend [start]
+        # (best_empty_dict). En mode --certifie, Python rejette en amont.
+        code, sortie, erreur = _executer(["abc"], "")
+        self.assertEqual(code, 0, msg=erreur)
+        self.assertIn("1. abc", sortie)
+        self.assertIn("(0 mots)", sortie)
+
 
 if __name__ == "__main__":
     unittest.main()

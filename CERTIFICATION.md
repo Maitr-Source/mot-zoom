@@ -343,3 +343,60 @@
   (surface courte, testée) ; environnements supportés = ceux épinglés
   (CPython 3.10.11/3.12, Lean 4.36.0 natif Windows/Linux via CI).
 - **Décision :** Phase 6 terminée ; en attente de validation pour la Phase 7.
+
+## Mission 2 — Phase 7 : tests de propriétés et différentiel génératif
+
+- **Objectif :** compléter la validation empirique par des énoncés
+  universels vérifiés sur générations reproductibles (graines fixes) et
+  un différentiel génératif Python ↔ moteur Lean intégré à la suite
+  `unittest`, sans jamais présenter un échantillon comme une preuve.
+- **Travaux réalisés :** `tests/test_properties.py` (nouveau) :
+  idempotence de `normaliser` sur corpus piégeux 20 entrées (combining,
+  ligatures, `İ`, `ß`, `ﬀ`, casse-scènes) ; invariants du chargeur sur
+  fichier sale seedé (sortie ⊆ `a-z`, minuscules, longueur ≥ min pour
+  min ∈ {1,2,3}) ; indépendance à l'ordre des lignes (5 ordres) ;
+  reproductibilité inter-instances ; invariants des suites sur 60
+  dictionnaires aléatoires seedés (admissibilité par `verifier_suite`,
+  sans répétition, longueurs non croissantes, tête = départ, queue ⊆ D) ;
+  gardes déterministes de performance par nombre d'états épinglé sur le
+  vrai dictionnaire, instance fraîche (`amuserais` = 104 états, suite de
+  18 ; `partiels` = 259 états) ; mots de longueur maximale 21
+  (`cinematographiquement`, `constitutionnellement` : isolés, suites
+  admissibles). `tests/test_differential_lean.py` (nouveau) : 24 cas
+  seedés (alphabet `abcd`, mots 2–4, |D| ∈ [1,14], départ dedans/dehors,
+  min ∈ {1,2}) — accord triple exécutable Lean = DP Python = oracle
+  exhaustif (sauté si binaire absent). `tests/test_lean_cli.py` : +1 test
+  épinglant la divergence assumée dictionnaire vide (moteur : suite
+  triviale prouvée `best_empty_dict`, code 0 ; CLI Python : code 2 en
+  amont, donc aucun écart en mode `--certifie`).
+- **Couverture des cas requis par la mission :** entrées vides (CLI des
+  deux moteurs, Phase 6) ; mots minimaux (longueur = min, oracle et
+  exhaustif) et maximaux (21 lettres ci-dessus, scan des 85 574 départs) ;
+  Unicode et accents (`test_normalisation.py`, corpus Phase 7) ; mots
+  répétés (doublons fusionnés au chargement ; suites sans répétition) ;
+  solutions multiples équivalentes (départages testés en
+  `test_reference_comparison.py`) ; dictionnaires vides et incomplets
+  (ci-dessus ; oracle sur sous-ensembles arbitraires) ; fichiers
+  illisibles et entrées malformées (Phase 2/6) ; très grandes entrées :
+  chaîne de 1 099 maillons testée, mais aucun test à 10⁵ caractères —
+  temps quadratique de génération des candidats par construction ;
+  clause ressources de la spécification (§10.9), pas de borne de temps
+  annoncée. **Limite assumée :** génération seedée = échantillon
+  reproductible, pas preuve sur CPython.
+- **Fichiers modifiés :** `tests/test_properties.py` (nouveau),
+  `tests/test_differential_lean.py` (nouveau), `tests/test_lean_cli.py`
+  (+1 test), `docs/trust-boundary.md` (§4), `docs/certification.md`,
+  `README.md` (compteurs 147 → 157), ce fichier. Aucun code de production
+  ni Lean modifié.
+- **Commandes et résultats réels :**
+  `python -B -m unittest discover -s tests` → **157 tests OK** en 16,7 s
+  (147 + 8 propriétés + 1 différentiel + 1 CLI Lean ; différentiel non
+  sauté, binaire présent : accord triple sur les 24 cas seedés).
+- **Anomalies détectées :** aucune divergence nouvelle ; la divergence
+  « dictionnaire vide » moteur/CLI Python, connue, est désormais épinglée
+  par un test des deux côtés.
+- **Risques résiduels :** inchangés (correspondance Python↔`bestDP`
+  testée, non prouvée sur CPython ; normalisation Unicode testée, non
+  formalisée comme comportement CPython).
+- **Décision :** Phase 7 terminée. Arrêt avant la Phase 8, conformément
+  à l'instruction (validation utilisateur requise avant toute Phase 8).

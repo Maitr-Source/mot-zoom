@@ -85,7 +85,7 @@ pas une preuve d'équivalence pour toutes les entrées (voir
 
 ```powershell
 # Python (depuis la racine du dépôt)
-python -B -m unittest discover -s tests        # 147 tests
+python -B -m unittest discover -s tests        # 157 tests
 python -B tests/scan_all_words.py              # 85 574 départs, admissibilité
 python -B tests/crosscheck_real_dict.py        # DP vs force brute, vrai dico
 python -B tools/compare_lean.py                # Python vs binaire Lean natif
