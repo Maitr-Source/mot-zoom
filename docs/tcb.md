@@ -19,7 +19,7 @@ Il n'y a pas une TCB unique : elle croît avec la force de l'affirmation.
 | « `mots.py --certifie` affiche l'optimum » | + CPython (revérification/plomberie, fail-safe), identité du binaire trouvé (§2.5, §2.6) |
 | « `mots.py` (défaut) affiche l'optimum » | **aucune preuve** : tout CPython + le code Python ; audit et tests seulement (§2.5) |
 | « Le dictionnaire chargé est `D_2` annoncé » | + intégrité externe du fichier (SHA-256 jamais revérifié à l'exécution), source/provenance (§2.7) |
-| « La CI a vérifié le dossier » | + GitHub Actions, elan, cache Mathlib (§2.8) ; exécution jamais observée (Phase 9) |
+| « La CI a vérifié le dossier » | + GitHub Actions, elan, cache Mathlib (§2.8) ; run n°1 observé (échec d'environnement diagnostiqué), run post-épinglage consigné en Phase 9 |
 
 ## 2. Inventaire
 
@@ -72,9 +72,12 @@ standard). Aucun axiome ajouté par le projet (grep `axiom` : aucun).
   sources. La confiance se déplace alors vers les producteurs du cache
   et le transport (HTTPS). Un `sorry` introduit dans une dépendance
   utilisée serait visible dans `#print axioms` (`sorryAx`) — il n'y est
-  pas. **Recommandation (Phase 9) :** reconstruire Mathlib depuis les
-  sources épinglées, ou vérifier l'intégrité du cache, si l'on veut
-  fermer cette surface.
+  pas. **Décision (Phase 9) :** cache conservé — reconstruire Mathlib
+  `v4.36.0` depuis les sources dépasse le timeout de 60 min du job CI
+  (le seul build avec cache a pris ~13,5 min sur le run n°1) ; le
+  risque est accepté et borné par le contrôle d'axiomes en CI.
+  Une reconstruction depuis les sources reste la voie pour fermer
+  entièrement cette surface, hors contraintes CI actuelles.
 
 ### 2.4 Couche I/O de `lean/Main.lean` (non prouvée)
 
@@ -154,22 +157,29 @@ restant hors preuve, mais elle est courte et testée des deux CLI.
 
 Fichier : `.github/workflows/certification.yml`.
 
-| Élément | Épingle actuelle | Risque |
+| Élément | Épingle actuelle (Phase 9) | Risque |
 |---|---|---|
-| `actions/checkout@v4`, `actions/setup-python@v5` | étiquettes **flottantes** (majeures) | une nouvelle révision/tag compromis s'exécute sans changement du dépôt |
-| Runner | `ubuntu-latest` **flottant** | image système non reproductible |
-| Python CI | `3.12` (patch flottant) | version exacte et Unicode non figés |
-| elan | script téléchargé depuis `master` (`raw.githubusercontent.com/leanprover/elan/master/elan-init.sh`) et **exécuté**, sans hash | compromission du script = compromission du job Lean |
-| Cache Mathlib | `lake exe cache get` | voir §2.3 |
+| `actions/checkout@11bd7190…` (v4.2.2), `actions/setup-python@0b93645e…` (v5.3.0) | épinglées par **SHA de commit** (commentaires de version) | résidu : disponibilité du SHA ; risque flottant fermé |
+| Runner | `ubuntu-24.04` épinglé (plus de `ubuntu-latest`) | image patchée par GitHub au cours du temps, hors contrôle du dépôt |
+| Python CI | `3.12.7` exact dans les deux jobs (Unicode 15.0.0) | distribution setup-python supposée |
+| elan | script téléchargé à la révision `a39a93da…` puis **SHA-256 vérifié** (`4e745b03…`) avant exécution | fermé côté script ; le binaire elan/toolchain reste distribué par les canaux amont |
+| Cache Mathlib | `lake exe cache get` **conservé** (décision Phase 9 : reconstruction depuis les sources > timeout 60 min) | voir §2.3 ; couvert partiellement par le contrôle d'axiomes |
 | Toolchain Lean | `leanprover/lean4:v4.36.0` via elan | version épinglée ✔, canal de distribution supposé |
 
-- **Statut :** pipeline écrit, **jamais exécuté sur un runner GitHub
-  observé depuis l'environnement local** (pas de CLI `gh`). Toute
-  affirmation « la CI vérifie… » est une hypothèse jusqu'à la Phase 9.
-- **Recommandations (Phase 9) :** épingler les actions par SHA de
-  commit, épingler elan par révision + hash du script, épingler le
-  runner et la version de Python, décider cache vs reconstruction
-  Mathlib depuis les sources, et observer une exécution réelle.
+- **Statut d'observation :** une exécution réelle a été observée via
+  l'API GitHub publique — run n°1 (`49222656749`, commit `789f9b6`,
+  2026-12-14) : job `python` **success** ; job `lean` : installation
+  elan, cache, `lake build`, contrôle d'axiomes et exemples de
+  référence **success**, puis échec < 1 s sur l'étape de comparaison
+  (job Lean sans `setup-python` : `python` absent de l'image — corrigé
+  en Phase 9 par l'ajout de `setup-python` épinglé au job Lean). Le
+  push du commit d'épinglage a été tenté en Phase 9 et a échoué
+  (`Permission denied (publickey)` — clé `leHub` de `~/.ssh/config`
+  vraisemblablement protégée par phrase de passe, agent SSH absent de
+  la session d'audit) : le run n°2 post-épinglage reste donc **à
+  observer après un push interactif** de l'utilisateur
+  (`git push origin main` depuis un terminal où la clé est déverrouillée).
+  Le verdict sera consigné dans `CERTIFICATION.md` (Phase 9, suivi).
 
 ### 2.9 Spécification et interprétation humaine
 
@@ -208,9 +218,10 @@ défaillance commun possible entre oracle, DP et modèle).
    3.12/15.0.0 CI) pour la normalisation et le chemin par défaut.
 4. **Intégrité de `D_2` jamais revérifiée à l'exécution** — garantie
    externe (SHA-256 + test), provenance linguistique non prouvée.
-5. **Chaîne CI flottante** (actions, runner, elan depuis `master`,
-   cache Mathlib) et **exécution GitHub jamais observée** — à traiter
-   en Phase 9 (reproductibilité).
+5. **Chaîne CI** — épinglage par SHA/version/révision+hash fermé en
+   Phase 9 ; restent le cache Mathlib téléchargé (décision documentée),
+   l'image runner patchée par GitHub, et les distributions binaires
+   amont (elan/toolchain, Python).
 6. **Validation humaine de la spécification** toujours en attente :
    racine interprétative de toute la chaîne.
 

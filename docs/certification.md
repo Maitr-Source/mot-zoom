@@ -77,7 +77,7 @@ Inventaire TCB complet et argumenté : `docs/tcb.md` (Phase 8). Synthèse :
 | Dépendances Python du périmètre certifié | **aucune** : bibliothèque standard uniquement (`sys`, `argparse`, `threading`, `unicodedata`, `pathlib`, `itertools`, `unittest`, `subprocess`, `tempfile`, `collections`) |
 | Lean | 4.36.0 (`leanprover/lean4:v4.36.0`, commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`) |
 | Mathlib | rev `fc4f59e577feb1a4956671bc04ac18aaaf8cd842` (`v4.36.0`), épinglée dans `lean/lake-manifest.json` ; dépendances transitives épinglées par révision dans le même manifeste |
-| Actions CI | `actions/checkout@v4`, `actions/setup-python@v5` (étiquettes flottantes), script d'installation elan depuis `master` — surface de confiance CI notée, hors preuve |
+| Actions CI | `actions/checkout@11bd7190…` (v4.2.2), `actions/setup-python@0b93645e…` (v5.3.0) épinglées par SHA ; runner `ubuntu-24.04` ; Python `3.12.7` ; script elan épinglé par révision `a39a93da…` + SHA-256 vérifié (Phase 9 — cf. `docs/tcb.md` §2.8 pour le run n°1 diagnostiqué) |
 | Téléchargement | `tools/build_dictionnaire.py` lit Lexique via `urllib` sans épinglage par hash de la source ; le produit est figé par SHA-256 (ci-dessous) |
 | Dictionnaire `D_2` | SHA-256 `910e5e381b81ea272286a0c7c9101e48dcfa85190ac1ff308397f00231b77beb`, 85 574 mots uniques triés `a-z`, longueurs 2–21, plus grande classe d'anagrammes 9 |
 | `sitegrab/` | hors périmètre ; dépendances propres (`click`, `rich`, `httpx`) non auditées ici |
@@ -107,8 +107,8 @@ lake env lean --run Mots/Reference.lean        # 3 exemples (aussi prouvés par 
 2. Normalisation Unicode `ν` (version de données Unicode de l'interpréteur).
 3. Contenu et provenance linguistiques de `mots_fr.txt`.
 4. Chaîne de fabrication : CPython, compilateur/runtime Lean, CI
-   (actions à étiquettes flottantes, script elan non épinglé) — inventaire
-   détaillé et recommandations de pinning dans `docs/tcb.md` §2.8 (Phase 9).
+   (épinglage SHA/version/révision fermé en Phase 9 ; cache Mathlib
+   conservé, décision documentée) — détail dans `docs/tcb.md` §2.8.
 5. Ressources : terminaison prouvée au niveau modèle ; la récursion Python
    est bornée (20 000 cadres, pile géante jusqu'à 128 Mio) et échoue
    bruyamment au-delà — jamais de faux résultat silencieux.

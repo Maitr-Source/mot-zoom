@@ -34,7 +34,7 @@
 | Intégrité du dictionnaire documentée | SHA-256 figé + test d'intégrité (Phase 5) ; source non épinglée |
 | Absence d'hypothèses cachées | énoncés centraux relus en Phase 1 ; revue Phase 3 |
 | Trusted Computing Base documentée | `docs/tcb.md` (inventaire Phase 8) + `docs/trust-boundary.md` |
-| Compilation reproductible | pipeline CI écrit ; exécution GitHub à prouver (Phase 9) |
+| Compilation reproductible | épinglage CI fermé en Phase 9 (SHA actions, runner, Python 3.12.7, elan révision+hash) ; cache Mathlib conservé (décision documentée) ; exécutions GitHub observées via API (Phase 9) |
 | Tests de non-régression réussis | 115 tests OK après Phase 2 |
 | Audit contradictoire terminé | Phase 10 |
 | Aucune anomalie critique connue | A/B corrigées ; réaudit continu |
@@ -450,3 +450,69 @@
 - **Décision :** Phase 8 terminée. Arrêt avant la Phase 9 (reproductibilité
   de la compilation et exécution GitHub observée), conformément à
   l'instruction de ne procéder phase par phase que sur validation.
+
+## Mission 2 — Phase 9 : reproductibilité CI et exécution GitHub observée
+
+- **Objectif :** fermer les surfaces flottantes de la chaîne CI
+  (§2.8 de `docs/tcb.md`) et passer du pipeline écrit à une exécution
+  GitHub **observée**, en distinguant ce qui est prouvé localement de ce
+  qui reste à observer.
+- **Découverte structurante :** le dépôt étant public, l'API GitHub
+  (lecture sans authentification) révèle qu'une exécution réelle a déjà
+  eu lieu — run n°1 `49222656749` sur `789f9b6` (2026-12-14) :
+  job `python` **success** ; job `lean` success sur installation elan,
+  cache Mathlib, `lake build`, contrôle d'axiomes et exemples de
+  référence, puis **échec en < 1 s** sur l'étape de comparaison
+  Lean/Python (job Lean sans `setup-python` : `python` absent de
+  l'image runner). Toutes les étapes porteuses de preuve ont donc
+  réussi sur GitHub ; l'échec est un défaut d'environnement, corrigé
+  ci-dessous. Cette observation remplace le statut antérieur
+  « jamais observée » des Phases 1–8 (constat depuis l'environnement
+  local sans API).
+- **Travaux réalisés :**
+  - Workflow épinglé : `actions/checkout@11bd7190…` (v4.2.2) et
+    `actions/setup-python@0b93645e…` (v5.3.0) par SHA de commit
+    (récupérés via l'API GitHub, aucun hash inventé) ; runners
+    `ubuntu-24.04` ; Python `3.12.7` exact (Unicode 15.0.0) ;
+    script elan téléchargé à la révision `a39a93da…` avec vérification
+    SHA-256 (`4e745b03…`, calculé sur le fichier réellement téléchargé)
+    avant exécution ; `setup-python` ajouté au job Lean (correction du
+    run n°1).
+  - **Décision cache Mathlib :** `lake exe cache get` conservé —
+    reconstruire Mathlib `v4.36.0` depuis les sources dépasse les
+    60 min du job (build avec cache : ~13,5 min sur le run n°1) ;
+    risque documenté (`docs/tcb.md` §2.3), borné par le contrôle
+    d'axiomes CI.
+  - YAML validé localement (`yaml.safe_load`) ; l'étape qui avait
+    échoué sur GitHub (`python tools/compare_lean.py`) passe
+    localement : « Aucune divergence sur 18 mot(s) ».
+- **Fichiers modifiés :** `.github/workflows/certification.yml`,
+  `docs/tcb.md` (§2.3, §2.8, synthèse), `docs/certification.md` (§5, §7),
+  ce fichier. Aucun code applicatif ni théorème modifié.
+- **Commandes et résultats réels :**
+  - API GitHub : run n°1 et jobs détaillés lus (jobs `python` success,
+    `lean` failure à l'étape 8) ; SHA d'actions et révision elan
+    récupérés par API ; script elan épinglé téléchargé et hashé
+    localement (`4e745b03…26727`, 10 191 octets).
+  - `git push origin main` tenté en session d'audit → **`Permission
+    denied (publickey)`** (clé `leHub` configurée pour `github.com`,
+    vraisemblablement à phrase de passe, sans agent SSH dans la
+    session ; les deux clés locales testées sont refusées). Aucun
+    secret demandé ni utilisé.
+  - Suite Python locale relancée avant amendement : 157 tests OK
+    (inchangée hors CI/docs).
+- **Anomalie détectée et corrigée :** échec du run n°1 à l'étape de
+  comparaison du job Lean (environnement, pas preuve) — corrigé par
+  `setup-python` épinglé dans les deux jobs.
+- **Risques résiduels / limites :** le run n°2 post-épinglage n'a pas
+  encore eu lieu (push bloqué par l'authentification SSH dans cette
+  session) ; l'exécution complète verte sur GitHub reste donc **à
+  observer** après un push interactif (`git push origin main` depuis
+  un terminal où `leHub` est déverrouillée), puis lecture du verdict
+  via l'API publique (runs du dépôt). Le cache Mathlib téléchargé et
+  les images runner patchées par GitHub demeurent des surfaces
+  documentées (§2.8), hors contrôle du dépôt.
+- **Décision :** Phase 9 terminée pour l'épinglage et le diagnostic ;
+  observation du run post-épinglage en attente du push utilisateur.
+  Arrêt avant la Phase 10 (audit contradictoire), conformément au
+  déroulement phase par phase.

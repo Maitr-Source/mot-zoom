@@ -5,6 +5,14 @@ name: Certification
 #   vrai dictionnaire, validation croisée DP vs force brute.
 # - Lean : build complet, exécutable natif, contrôle d'axiomes (échec si
 #   `sorryAx` apparaît), exemples de référence, comparaison avec Python.
+#
+# Épinglage (Phase 9) : actions par SHA de commit, runner et Python par
+# version exacte, script elan par révision + SHA-256 vérifié. Le cache
+# Mathlib (`lake exe cache get`) est conservé : reconstruire Mathlib
+# depuis les sources dépasse le timeout du job (60 min) ; le risque est
+# documenté dans docs/tcb.md §2.3/§2.8 et couvert partiellement par le
+# contrôle d'axiomes (tout `sorryAx` dans une dépendance utilisée
+# ferait échouer ce job).
 
 on:
   push:
@@ -12,13 +20,13 @@ on:
 
 jobs:
   python:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
         with:
-          python-version: "3.12"
+          python-version: "3.12.7"
       - name: Tests unitaires, exhaustifs et CLI
         run: python -m unittest discover -s tests -v
       - name: Balayage du dictionnaire réel (admissibilité)
@@ -27,13 +35,18 @@ jobs:
         run: python tests/crosscheck_real_dict.py
 
   lean:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - name: Installer Lean 4.36.0 (elan)
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.12.7"
+      - name: Installer Lean 4.36.0 (elan épinglé par révision et SHA-256)
         run: |
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/a39a93da45933cf1244b1cda1a300b5804366a15/elan-init.sh -o /tmp/elan-init.sh
+          echo "4e745b036b1b79a11c88efd607032cf10bf81ed51eada7a8428078975cb26727  /tmp/elan-init.sh" | sha256sum -c -
+          sh /tmp/elan-init.sh -y --default-toolchain leanprover/lean4:v4.36.0
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Récupérer le cache Mathlib
         working-directory: lean
