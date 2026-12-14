@@ -87,7 +87,10 @@ affichage : **testées, pas prouvées** (contrats et tests Phase 6,
 égal au prédicat formalisé (`isSigmaWord_eq_isSigmaWordB`).
 Défaillances typiques : bruyantes (codes 2/3) ; divergence de chargeurs
 documentée (Python normalise, Lean exclut) et fail-safe en mode
-`--certifie`. C'est la plus grande surface de code du chemin certifié
+`--certifie`. Divergence supplémentaire épinglée en Phase 10 : sur un
+dictionnaire aux octets UTF-8 invalides, Python filtre ligne par ligne
+alors que le moteur rejette le fichier entier (code 2, donc code 3 en
+`--certifie`) — sens sûr (`docs/audit-mission2-phase10.md` §4). C'est la plus grande surface de code du chemin certifié
 restant hors preuve, mais elle est courte et testée des deux CLI.
 
 ### 2.5 CPython et bibliothèque standard

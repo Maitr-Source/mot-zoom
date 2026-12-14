@@ -41,6 +41,18 @@ def _executer(args, dico_contenu=None, cwd=None):
         return resultat.returncode, resultat.stdout, resultat.stderr
 
 
+def _executer_octets(args, dico_octets):
+    with tempfile.TemporaryDirectory() as dossier:
+        chemin = Path(dossier) / "dico.txt"
+        chemin.write_bytes(dico_octets)
+        commande = [str(EXECUTABLE), "--dico", str(chemin)] + args
+        resultat = subprocess.run(
+            commande, capture_output=True, text=True, encoding="utf-8",
+            cwd=dossier, timeout=120,
+        )
+        return resultat.returncode, resultat.stdout, resultat.stderr
+
+
 @unittest.skipUnless(EXECUTABLE.is_file(), "binaire mots_verifie absent (lake build mots_verifie)")
 class TestLeanCli(unittest.TestCase):
     def test_nominal(self):
@@ -109,6 +121,13 @@ class TestLeanCli(unittest.TestCase):
         code, _, erreur = _executer(["abcd", "--strict"], PETIT_DICO)
         self.assertEqual(code, 2)
         self.assertIn("--strict", erreur)
+
+    def test_dictionnaire_octets_invalides_code2(self):
+        # Phase 10 (audit contradictoire) : un dictionnaire non décodable
+        # en UTF-8 est rejeté en entier (code 2), sans résultat — là où
+        # Python filtre ligne par ligne (divergence sûre, docs Phase 10).
+        code, _, _ = _executer_octets(["abc"], b"abc\n\xff\xfezz\nacb\nab\n")
+        self.assertEqual(code, 2)
 
     def test_dictionnaire_vide_suite_triviale(self):
         # Divergence assumée avec mots.py (qui rejette un dictionnaire vide

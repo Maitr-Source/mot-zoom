@@ -152,6 +152,18 @@ class TestCliEntreesInvalides(unittest.TestCase):
             charger_dictionnaire(RACINE / "fichier_inexistant_xyz.txt", 1)
         self.assertEqual(contexte.exception.code, 2)
 
+    def test_chargeur_octets_invalides_filtres(self):
+        # Phase 10 (audit contradictoire) : côté Python, les octets
+        # indécodables en UTF-8 sont remplacés puis filtrés ligne par
+        # ligne ; les lignes valides restent exploitables. Divergence
+        # assumée avec le moteur Lean, qui rejette le fichier entier
+        # (code 2) — voir docs/audit-mission2-phase10.md.
+        with tempfile.TemporaryDirectory() as dossier:
+            chemin = Path(dossier) / "dico.txt"
+            chemin.write_bytes(b"abc\n\xff\xfezz\nacb\nab\n")
+            mots = charger_dictionnaire(chemin, 2)
+        self.assertEqual(mots, {"abc", "acb", "ab"})
+
 
 class TestCliArbre(unittest.TestCase):
     DICO_RICHE = "abc\nacb\nbac\nab\nba\nac\nbc\nc\n"

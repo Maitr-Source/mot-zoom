@@ -35,9 +35,9 @@
 | Absence d'hypothèses cachées | énoncés centraux relus en Phase 1 ; revue Phase 3 |
 | Trusted Computing Base documentée | `docs/tcb.md` (inventaire Phase 8) + `docs/trust-boundary.md` |
 | Compilation reproductible | épinglage CI fermé en Phase 9 (SHA actions, runner, Python 3.12.7, elan révision+hash) ; cache Mathlib conservé (décision documentée) ; exécutions GitHub observées via API (Phase 9) |
-| Tests de non-régression réussis | 115 tests OK après Phase 2 |
-| Audit contradictoire terminé | Phase 10 |
-| Aucune anomalie critique connue | A/B corrigées ; réaudit continu |
+| Tests de non-régression réussis | 159 tests OK après Phase 10 |
+| Audit contradictoire terminé | Phase 10 (`docs/audit-mission2-phase10.md`) : aucune anomalie critique |
+| Aucune anomalie critique connue | confirmé par l'audit contradictoire Phase 10 (limites documentées) |
 
 ---
 
@@ -516,3 +516,45 @@
   observation du run post-épinglage en attente du push utilisateur.
   Arrêt avant la Phase 10 (audit contradictoire), conformément au
   déroulement phase par phase.
+
+## Mission 2 — Phase 10 : audit contradictoire
+
+- **Objectif :** tenter activement de falsifier les affirmations du
+  dossier (chemin par défaut, sûreté de `--certifie`, parité des CLI,
+  Unicode/fichiers/ressources) plutôt que de les relire.
+  Rapport complet : `docs/audit-mission2-phase10.md`.
+- **Travaux réalisés :** 12 faux moteurs contre `--certifie` (suite
+  non optimale/inadmissible, ligne piégée, code retour menteur, garbage,
+  doublon, mauvais départ, `OSError`) — tous rejetés en code 3, aucun
+  faux certifié ; 15 arguments malformés — aucun traceback ; parité
+  Python↔Lean des codes sur dictionnaire propre : 11/11 ; fichiers
+  piégés (BOM, CRLF, absence de `\n` final, doublons, ligne de
+  100 000 caractères, espaces) traités des deux côtés ; déterminisme
+  sous `PYTHONHASHSEED` ∈ {0,1,42} ; `--arbre` tronqué signalé ; chaîne
+  géante `a^2500` résolue (~4 s) ; balayage différentiel élargi
+  200 cas seedés contre l'oracle : 0 écart.
+- **Anomalies détectées :** aucune anomalie critique ; aucune
+  correction de code requise. Une divergence de chargeurs nouvelle,
+  dans le sens sûr, a été **épinglée par tests** : dictionnaire aux
+  octets UTF-8 invalides → Python filtre ligne par ligne (code 0),
+  moteur Lean rejette le fichier entier (code 2 ; code 3 en
+  `--certifie`). Mappings Unicode exotiques (`K→k`, `İ→i`, `Å→a`)
+  confirmés conformes à la définition de `ν` (§2.1), dépendants de la
+  version Unicode épinglée.
+- **Limites assumées de l'audit :** pas de timeout moteur (un moteur
+  substitué qui pend bloque `--certifie` — disponibilité, pas
+  correction) ; profondeur > 20 000 non sondée en session (échec
+  bruyant par construction) ; les surfaces hors session (identité du
+  binaire, run CI post-épinglage en attente de push) restent celles de
+  `docs/tcb.md`.
+- **Fichiers modifiés :** `docs/audit-mission2-phase10.md` (nouveau),
+  `tests/test_cli.py` (+1 test), `tests/test_lean_cli.py` (+1 test),
+  `docs/tcb.md` (§2.4), `docs/trust-boundary.md`, `docs/certification.md`,
+  `README.md` (compteurs 157 → 159), ce fichier.
+- **Commandes et résultats réels :** sondes exécutées en session
+  (12/12 faux moteurs, 39/39 CLI/fichiers/Unicode/ressources, fuzz
+  200 cas 0 écart) ; `python -B -m unittest discover -s tests` →
+  **159 tests OK** (15,3 s).
+- **Décision :** Phase 10 terminée — audit contradictoire clos sans
+  anomalie critique. Arrêt avant la phase suivante (clôture), sur
+  validation.

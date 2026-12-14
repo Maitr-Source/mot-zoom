@@ -92,7 +92,7 @@ Ce qui reste **argument + tests**, et non preuve machine :
 
 ## 4. Validation empirique (ce qu'elle couvre réellement)
 
-* `python -m unittest discover -s tests -v` exécute **157 tests** : normalisation
+* `python -m unittest discover -s tests -v` exécute **159 tests** : normalisation
   et chargement du dictionnaire, transitions, admissibilité des chemins,
   garde-fou d'affichage, cas limites, comparaison à l'oracle, CLI de bout en
   bout (codes de sortie du contrat, `--arbre`, déterminisme à graine de hachage
