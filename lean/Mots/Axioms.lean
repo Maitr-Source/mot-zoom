@@ -36,3 +36,10 @@ Exécution : `lake env lean Mots/Axioms.lean`
 #print axioms Mots.eq_best_of_dominates
 #print axioms Mots.Reach.sigmaWord
 #print axioms Mots.sigma_lex_iff
+#print axioms Mots.step_length_le
+#print axioms Mots.best_eq_self_of_no_successors
+#print axioms Mots.best_short_start
+#print axioms Mots.best_short_start_canonical
+#print axioms Mots.bestDP_short_start_canonical
+#print axioms Mots.pathFrom_short_start_eq
+#print axioms Mots.best_empty_dict

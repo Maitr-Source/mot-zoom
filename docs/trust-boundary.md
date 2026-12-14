@@ -52,6 +52,7 @@ Les théorèmes sont énoncés dans `Mots/Search.lean` et contrôlés par
 | `pathFrom_iff_specPath`, `optimal_spec` | Sous le domaine `|start| ≥ m`, les chemins du modèle sont ceux de la spécification §5.1, et `best` y est optimal. |
 | `eq_best_of_dominates` | **Unicité** du résultat départagé. |
 | `Reach.sigmaWord`, `sigma_lex_iff` | Sur l'alphabet `a-z` : fermeture des chemins et ordre lexicographique conformes à la spécification. |
+| `best_short_start`, `pathFrom_short_start_eq`, `best_empty_dict` | Cas limites : hors domaine (`|start| < m`) ou `D = ∅`, aucun successeur ; résultat `[start]`, seul chemin admissible du modèle. |
 | `verifier_sound` | Tout résultat accepté par le contrôleur exécutable `verifier` est admissible. |
 
 Cela couvre les exigences de correction, d'absence de répétition, de

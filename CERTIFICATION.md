@@ -10,9 +10,9 @@
 ## État général (au 2026-12-14, après Phase 2)
 
 - **Algorithme certifié au niveau modèle** : `Mots.optimal`,
-  `Mots.bestDP_eq_best`, `Mots.optimal_spec` — 23 théorèmes contrôlés par
+  `Mots.bestDP_eq_best`, `Mots.optimal_spec` — 30 théorèmes contrôlés par
   `lean/Mots/Axioms.lean`, axiomes `[propext, Classical.choice, Quot.sound]`
-  uniquement, aucun `sorryAx` (revérifié en Phase 1).
+  uniquement, aucun `sorryAx` (revérifié en Phase 3).
 - **Implémentation Python** : audit de code + tests différentiels
   exhaustifs (petit domaine) ; **aucune preuve machine sur CPython**.
   La Phase 4 doit décider et établir l'architecture qui ferme cet écart.
@@ -109,3 +109,54 @@
   processus (code 2) sur erreur d'E/S — cohérent avec `trouver_dico` ;
   les appelants internes (`tools/`, tests) utilisent des chemins valides.
 - **Décision :** Phase 2 terminée ; en attente de validation pour la Phase 3.
+
+## Phase 3 — Consolidation de la spécification formelle
+
+- **Objectif :** vérifier que la spécification Lean couvre domaine,
+  opérations, validité, absence de répétitions, exhaustivité, fonction
+  objectif, départage, cas limites, conditions d'échec et terminaison ;
+  vérifier que `optimal`/`bestDP_eq_best` démontrent exactement les
+  propriétés attendues, sans hypothèse excessive.
+- **État initial (cartographie relue dans le code) :** opérations et
+  validité (`Basic` : `Step`, `stepB_iff`, `Reach.nodup/length_ge`,
+  `reach_iff_pathFrom`) ; exhaustivité (`Search` :
+  `mem_successorsL_of_step`/`step_of_mem_successorsL` génération exacte
+  dans les deux sens, `optimal.2` quantifie sur **tous** les chemins) ;
+  objectif/départage (`Order` : `Better` = longueur, puis dernier mot,
+  puis lexicographique — conforme à D4 relu ligne à ligne —,
+  `better_trichotomy`, `Ge`) ; domaine/unicité/alphabet (`Spec`) ;
+  terminaison structurelle par carburant, adéquation encapsulée dans
+  `optimal`. **Trou relevé :** le comportement hors domaine et le
+  dictionnaire vide n'étaient pas caractérisés par des théorèmes.
+- **Hypothèses des théorèmes centraux (revérifiées) :** `optimal`,
+  `bestDP_optimal`, `bestDP_eq_best` **sans aucune hypothèse**
+  (∀ `D m start`) ; `optimal_spec` : `m ≤ |start|` seule ;
+  `optimal_strict` : + `start ∈ D`. Le modèle est donc *plus général*
+  que la spécification (il admet `m = 0`, `D` quelconque), pas
+  artificiellement restreint.
+- **Travaux réalisés :** 7 théorèmes ajoutés dans `lean/Mots/Spec.lean`
+  (+`import Mots.DP`) : `step_length_le` (une transition ne fait jamais
+  croître la longueur), `best_eq_self_of_no_successors`,
+  `best_short_start` (∀ carburant), `best_short_start_canonical`,
+  `bestDP_short_start_canonical` (via `bestDP_eq_best`),
+  `pathFrom_short_start_eq` (`[start]` seul chemin du modèle hors
+  domaine), `best_empty_dict`. Contrôle d'axiomes étendu à 30 théorèmes.
+- **Fichiers modifiés :** `lean/Mots/Spec.lean`, `lean/Mots/Axioms.lean`
+  (+7 `#print axioms`), `docs/lean.md`, `docs/certification.md`,
+  `docs/trust-boundary.md`, ce fichier.
+  **Théorèmes ajoutés :** les 7 ci-dessus. Aucun théorème existant modifié.
+- **Commandes et résultats réels :**
+  - `lake build Mots.Spec` → OK (après correction : le nom
+    `List.eq_nil_iff_forall_notMem` n'existe pas dans ce Mathlib ;
+    preuve restructurée par `cases` sur la liste des successeurs).
+  - `lake build` → OK (18266 jobs) ; `lake build mots_verifie` → OK.
+  - `lake env lean Mots/Axioms.lean` → **30 lignes**, chacune
+    `[propext, Classical.choice, Quot.sound]` ; `sorryAx`/`ofReduceBool` : 0.
+  - `lake env lean --run Mots/Reference.lean` → 3 exemples inchangés.
+- **Anomalies détectées :** aucune dans les énoncés existants. Reste assumé :
+  `[start]` hors domaine est un résultat du *modèle*, pas un `SpecPath` ;
+  la garde CLI « hors domaine » demeure de l'interface testée.
+- **Risques résiduels :** aucun nouveau `sorry`/axiome ; la couverture
+  « terminaison » reste structurelle (définition par carburant) — aucune
+  borne de complexité n'est revendiquée.
+- **Décision :** Phase 3 terminée ; en attente de validation pour la Phase 4.

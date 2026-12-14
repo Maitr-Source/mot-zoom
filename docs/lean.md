@@ -51,7 +51,7 @@ lake env lean Mots/Axioms.lean
 | `Mots/Reference.lean` | Rend `best` exécutable sur de petits dictionnaires (`lake env lean --run`) ; les trois exemples sont aussi des théorèmes prouvés par `decide`. |
 | `Check.lean` | Exécute `best` sur la clôture atteignable du mot (`clotures/<mot>.txt`) et affiche la suite, à comparer à `mots.py`. |
 | `Main.lean` | Exécutable natif `mots_verifie` : même moteur `Mots.best`, analyse d'arguments, validation des entrées (`a-z`, `--min ≥ 1`), vérification d'admissibilité à l'exécution. |
-| `Mots/Axioms.lean` | `#print axioms` sur 23 théorèmes. |
+| `Mots/Axioms.lean` | `#print axioms` sur 30 théorèmes. |
 
 ## 3. Le modèle
 
@@ -158,6 +158,9 @@ terminaison structurelle.
 | `pathFrom_iff_specPath` / `optimal_spec` | Sous `m ≤ |start|`, `PathFrom` = chemin admissible de la spécification (§5.1, tous les mots `≥ m`), et `best` y est optimal. |
 | `eq_best_of_dominates` | **Unicité** : toute suite admissible dominante égale le résultat de `best`. |
 | `Reach.sigmaWord` / `sigma_lex_iff` | Si départ et dictionnaire sont sur `a-z`, le chemin reste sur `a-z` ; l'ordre lexicographique de Lean y coïncide avec celui de la spécification. |
+| `best_short_start` / `best_short_start_canonical` / `bestDP_short_start_canonical` | Hors domaine (`\|start\| < m`) : aucun successeur, le résultat est exactement `[start]` (pour tout carburant pour `best`). |
+| `pathFrom_short_start_eq` | Hors domaine, `[start]` est le **seul** chemin admissible du modèle. |
+| `best_empty_dict` | Dictionnaire vide : aucun successeur, le résultat est `[start]`. |
 
 Pourquoi `|insert start D| - 1` suffit : tout mot d'un chemin appartient à
 `insert start D` (`Reach.mem`), et les mots sont deux à deux distincts
@@ -309,7 +312,10 @@ sur tous les mots de 2, 3 et 4 lettres testés, ni sur l'échantillon aléatoire
   troncature signalée sont spécifiés et testés, cf. spécification §10.8) ;
   `--strict` est en revanche couvert au niveau modèle (`optimal_strict`).
 * **Hors domaine.** `optimal` vaut pour tout `start` ; sous `|start| ≥ m`,
-  `optimal_spec` donne l'optimalité au sens de la spécification. La garde
+  `optimal_spec` donne l'optimalité au sens de la spécification. Hors
+  domaine, le comportement du modèle est entièrement caractérisé
+  (`best_short_start`, `pathFrom_short_start_eq` : résultat `[start]`,
+  seul chemin du modèle, qui n'est pas un `SpecPath`). La garde
   « mot hors domaine » des CLI reste du code d'interface (testé), pas un
   théorème sur les programmes construits.
 
@@ -327,6 +333,7 @@ sur tous les mots de 2, 3 et 4 lettres testés, ni sur l'échantillon aléatoire
 | Chemins de la spécification (domaine `|start| ≥ m`) = `PathFrom` | **prouvé** (`pathFrom_iff_specPath`, `optimal_spec`) |
 | Unicité du résultat départagé | **prouvé** (`eq_best_of_dominates`) |
 | Alphabet `a-z` : fermeture et ordre lexicographique | **prouvé** sous entrées `Σ` (`Reach.sigmaWord`, `sigma_lex_iff`) |
+| Cas limites : hors domaine, dictionnaire vide | **prouvé** (`best_short_start`, `pathFrom_short_start_eq`, `best_empty_dict`) |
 | `mots.py` implémente `bestDP` | **testé exhaustivement sur le petit domaine + audit de code**, non prouvé sur CPython |
 | `mots_verifie` exécute `Mots.best` sur le dictionnaire chargé | **moteur prouvé**, I/O et arguments testés |
 | Normalisation, alphabet, dictionnaire | **testé / choix éditorial**, non prouvé |

@@ -31,7 +31,7 @@ mot final le plus court, puis plus petit tuple lexicographique ; domaine
 prévues par le contrat de codes de sortie (0 = succès ou hors-domaine
 signalé, 2 = entrée invalide, 3 = échec de contrôle interne).
 
-## 3. Preuves Lean (23 théorèmes contrôlés par `Mots/Axioms.lean`)
+## 3. Preuves Lean (30 théorèmes contrôlés par `Mots/Axioms.lean`)
 
 Axiomes : uniquement `[propext, Classical.choice, Quot.sound]` ; aucun
 `sorryAx`, aucun `Lean.ofReduceBool` (`decide` n'est utilisé que sur les
@@ -94,7 +94,7 @@ python -B tools/compare_lean.py                # Python vs binaire Lean natif
 lake exe cache get                             # Mathlib précompilée
 lake build                                     # LIB_OK
 lake build mots_verifie                        # EXE_OK
-lake env lean Mots/Axioms.lean                 # 23 théorèmes, 3 axiomes usuels
+lake env lean Mots/Axioms.lean                 # 30 théorèmes, 3 axiomes usuels
 lake env lean --run Mots/Reference.lean        # 3 exemples (aussi prouvés par decide)
 ```
 

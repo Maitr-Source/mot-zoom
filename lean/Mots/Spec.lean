@@ -1,4 +1,5 @@
 import Mots.Search
+import Mots.DP
 
 /-!
 # Pont entre le modèle Lean et la spécification mathématique
@@ -14,8 +15,15 @@ Ce fichier ferme formellement trois écarts relevés par l'audit (phase 1) :
   que des lettres `a-z`, tous les mots d'un chemin admissible aussi ; et
   l'ordre lexicographique de Lean, restreint à `a-z`, est celui de la
   spécification (`sigma_lex_iff`, par les valeurs des `Char`).
-* **Unicité** (`eq_best_of_dominates`) : une suite admissible qui domine
-  toutes les autres est nécessairement celle que `best` calcule.
+ * **Unicité** (`eq_best_of_dominates`) : une suite admissible qui domine
+   toutes les autres est nécessairement celle que `best` calcule.
+ * **Cas limites** (`best_short_start`, `pathFrom_short_start_eq`,
+   `best_empty_dict`) : hors domaine (`|start| < m`) ou dictionnaire vide,
+   aucun successeur n'existe ; le résultat du modèle est exactement
+   `[start]`, et c'est le seul chemin admissible du modèle. La garde
+   « hors domaine » des CLI signale ce cas sans prétendre à un optimum
+   de la spécification (qui n'existe pas : `[start]` n'est pas un
+   `SpecPath` quand `|start| < m`).
 -/
 
 namespace Mots
@@ -156,5 +164,87 @@ theorem sigma_lex_iff {a b : Word} (ha : SigmaWord a) (hb : SigmaWord b) :
               exact keyN.mpr ((key hxy).mp h)
             · intro h
               exact (key hxy).mpr (keyN.mp h)
+
+/-! ## Cas limites : aucun successeur possible
+
+Une transition ne fait jamais croître la longueur (suppression : −1 ;
+interversion : =). Donc si `|w| < m`, aucune cible admissible
+(`|cible| ≥ m`) n'est atteignable depuis `w` : `best` s'arrête
+immédiatement, quel que soit le carburant. Même phénomène si `D = ∅`. -/
+
+/-- Une transition ne fait jamais croître la longueur du mot. -/
+theorem step_length_le {D : Finset Word} {m : Nat} {a b : Word}
+    (h : Step D m a b) : b.length ≤ a.length := by
+  rcases h.1 with hsup | hint
+  · obtain ⟨i, hi, rfl⟩ := hsup
+    rw [delAt_length hi]
+    exact Nat.sub_le _ _
+  · obtain ⟨i, j, hij, hj, -, rfl⟩ := hint
+    rw [swp_length (by omega) hj]
+
+/-- Sans successeur calculable, `best` renvoie `[w]`, pour tout carburant. -/
+theorem best_eq_self_of_no_successors {D : Finset Word} {m : Nat} (fuel : Nat)
+    {w : Word} {vis : Finset Word} (h : successorsL D m w = []) :
+    best D m fuel w vis = [w] := by
+  cases fuel with
+  | zero => rfl
+  | succ _ => simp [best_succ, h]
+
+/-- Départ trop court (`|w| < m`) : aucun successeur, `best` renvoie `[w]`. -/
+theorem best_short_start {D : Finset Word} {m : Nat} (fuel : Nat)
+    {w : Word} {vis : Finset Word} (h : w.length < m) :
+    best D m fuel w vis = [w] := by
+  apply best_eq_self_of_no_successors
+  cases hs : successorsL D m w with
+  | nil => rfl
+  | cons v _ =>
+      exfalso
+      have hv : v ∈ successorsL D m w := by
+        rw [hs]; exact List.mem_cons_self
+      have hstep := step_of_mem_successorsL hv
+      have hm := hstep.2.2
+      have hle := step_length_le hstep
+      omega
+
+/-- Corollaire au carburant canonique de `optimal`. -/
+theorem best_short_start_canonical {D : Finset Word} {m : Nat} {start : Word}
+    (h : start.length < m) :
+    best D m ((insert start D).card - 1) start {start} = [start] :=
+  best_short_start _ h
+
+/-- La DP à état réduit a le même comportement hors domaine au carburant
+canonique, via `bestDP_eq_best`. -/
+theorem bestDP_short_start_canonical {D : Finset Word} {m : Nat} {start : Word}
+    (h : start.length < m) :
+    bestDP D m ((insert start D).card - 1) start {start} = [start] := by
+  rw [bestDP_eq_best]
+  exact best_short_start_canonical h
+
+/-- Hors domaine, `[start]` est le **seul** chemin admissible du modèle :
+le comportement d'échec est ainsi entièrement caractérisé. -/
+theorem pathFrom_short_start_eq {D : Finset Word} {m : Nat} {start : Word}
+    {q : List Word} (h : start.length < m)
+    (hq : PathFrom D m {start} start q) : q = [start] := by
+  have hr := hq.toReach
+  cases hr with
+  | stop _ => rfl
+  | @more _ _ _ _ _ hstep _ _ =>
+      exfalso
+      have hm := hstep.2.2
+      have hle := step_length_le hstep
+      omega
+
+/-- Dictionnaire vide : aucun successeur, `best` renvoie `[w]`. -/
+theorem best_empty_dict {m : Nat} (fuel : Nat) {w : Word} {vis : Finset Word} :
+    best (∅ : Finset Word) m fuel w vis = [w] := by
+  apply best_eq_self_of_no_successors
+  cases hs : successorsL (∅ : Finset Word) m w with
+  | nil => rfl
+  | cons v _ =>
+      exfalso
+      have hv : v ∈ successorsL (∅ : Finset Word) m w := by
+        rw [hs]; exact List.mem_cons_self
+      have hvD := (step_of_mem_successorsL hv).2.1
+      simp at hvD
 
 end Mots
