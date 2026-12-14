@@ -1,0 +1,9 @@
+$ lake build Mots.Order
+exit=0 duree=84.2s
+
+⚠ [18250/18253] Replayed Mots.Basic
+warning: Mots\Basic.lean: imports `Mathlib` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+⚠ [18251/18253] Ran Mots.Basic:irArts
+warning: Mots\Basic.lean: imports `Mathlib` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+✔ [18252/18253] Built Mots.Order (69s)
+Build completed successfully (18253 jobs).

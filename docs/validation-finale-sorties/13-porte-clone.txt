@@ -1,0 +1,114 @@
+$ python tools/check_axioms.py --racine <clone> --sortie 10-axiomes-raw.txt
+exit=0
+
+$ lake env lean Mots/Axioms.lean
+exit=0 duree=236.5s
+
+'Mots.stepB_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.reach_iff_pathFrom' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.Reach.nodup' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.Reach.length_ge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.better_trichotomy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.ge_cons' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.foldl_ge_mem' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.best_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.best_dominates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.optimal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.optimal_longest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.verifier_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.ge_antisymm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.bestDP_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.bestDP_dominates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.bestDP_optimal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.bestDP_eq_best' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.pathFrom_iff_specPath' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.optimal_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.optimal_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.eq_best_of_dominates' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.Reach.sigmaWord' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.sigma_lex_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.step_length_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.best_eq_self_of_no_successors' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.best_short_start' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.best_short_start_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.bestDP_short_start_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.pathFrom_short_start_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.best_empty_dict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.isSigmaWordB_eq_true' depends on axioms: [propext, Quot.sound]
+'Mots.mem_parseDict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.optimal_spec_sigma' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.parseDict_subset_sigma' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.parseDict_length_ge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.chainOk_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.sigmaWord_tail' does not depend on any axioms
+'Mots.mem_successors' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.mem_deletions_of_supOp' depends on axioms: [propext, Quot.sound]
+'Mots.mem_swaps_of_intOp' depends on axioms: [propext, Quot.sound]
+'Mots.step_of_mem_successorsL' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.mem_successorsL_of_step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.mem_swapSuccs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.mem_delSuccs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.step_length_cases' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.segInv_self' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.segInv_insert_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.segInv_del' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.segInv_notMem_full_of_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.segInv_notMem_full_of_del' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.exemple1_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.exemple2_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Mots.exemple3_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+contrôle : Mots.stepB_iff
+contrôle : Mots.reach_iff_pathFrom
+contrôle : Mots.Reach.nodup
+contrôle : Mots.Reach.length_ge
+contrôle : Mots.better_trichotomy
+contrôle : Mots.ge_cons
+contrôle : Mots.foldl_ge_mem
+contrôle : Mots.best_valid
+contrôle : Mots.best_dominates
+contrôle : Mots.optimal
+contrôle : Mots.optimal_longest
+contrôle : Mots.verifier_sound
+contrôle : Mots.ge_antisymm
+contrôle : Mots.bestDP_valid
+contrôle : Mots.bestDP_dominates
+contrôle : Mots.bestDP_optimal
+contrôle : Mots.bestDP_eq_best
+contrôle : Mots.pathFrom_iff_specPath
+contrôle : Mots.optimal_spec
+contrôle : Mots.optimal_strict
+contrôle : Mots.eq_best_of_dominates
+contrôle : Mots.Reach.sigmaWord
+contrôle : Mots.sigma_lex_iff
+contrôle : Mots.step_length_le
+contrôle : Mots.best_eq_self_of_no_successors
+contrôle : Mots.best_short_start
+contrôle : Mots.best_short_start_canonical
+contrôle : Mots.bestDP_short_start_canonical
+contrôle : Mots.pathFrom_short_start_eq
+contrôle : Mots.best_empty_dict
+contrôle : Mots.isSigmaWordB_eq_true
+contrôle : Mots.mem_parseDict
+contrôle : Mots.optimal_spec_sigma
+contrôle : Mots.parseDict_subset_sigma
+contrôle : Mots.parseDict_length_ge
+contrôle : Mots.chainOk_sound
+contrôle : Mots.sigmaWord_tail
+contrôle : Mots.mem_successors
+contrôle : Mots.mem_deletions_of_supOp
+contrôle : Mots.mem_swaps_of_intOp
+contrôle : Mots.step_of_mem_successorsL
+contrôle : Mots.mem_successorsL_of_step
+contrôle : Mots.mem_swapSuccs
+contrôle : Mots.mem_delSuccs
+contrôle : Mots.step_length_cases
+contrôle : Mots.segInv_self
+contrôle : Mots.segInv_insert_swap
+contrôle : Mots.segInv_del
+contrôle : Mots.segInv_notMem_full_of_swap
+contrôle : Mots.segInv_notMem_full_of_del
+contrôle : Mots.exemple1_eq
+contrôle : Mots.exemple2_eq
+contrôle : Mots.exemple3_eq
+
+PORTE DES AXIOMES : OK (53 théorèmes contrôlés, axiomes inclus dans ['Classical.choice', 'Quot.sound', 'propext'])

@@ -1,0 +1,6 @@
+$ lake env lean --run Mots/Reference.lean
+exit=0 duree=31.7s
+
+exemple1 (abac, min=1) : abac > aabc > baac > baca
+exemple2 (chien, min=2) : chien > chine > cine > nice > nie > ne > en
+exemple3 (abc, min=1) : abc > ab > a

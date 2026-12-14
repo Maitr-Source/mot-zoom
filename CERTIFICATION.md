@@ -37,7 +37,7 @@
 | Absence d'hypothèses cachées | énoncés centraux relus en Phase 1 ; revue Phase 3 |
 | Trusted Computing Base documentée | `docs/tcb.md` (inventaire Phase 8) + `docs/trust-boundary.md` |
 | Compilation reproductible | épinglage CI fermé en Phase 9 (SHA actions, runner, Python 3.12.7, elan révision+hash) ; cache Mathlib conservé (décision documentée) ; exécutions GitHub observées via API (Phase 9) |
-| Tests de non-régression réussis | 159 tests OK après Phase 10 |
+| Tests de non-régression réussis | 168 tests OK après validation finale indépendante |
 | Audit contradictoire terminé | Phase 10 (`docs/audit-mission2-phase10.md`) : aucune anomalie critique |
 | Aucune anomalie critique connue | confirmé par l'audit contradictoire Phase 10 (limites documentées) |
 
@@ -625,3 +625,31 @@
   `tools/compare_lean.py` cherchait `mots_verifie.exe` codé en dur,
   inexistant sous Linux. Correctif plateforme appliqué et vérifié
   localement ; run n°3 à observer après le prochain push.
+
+## Validation finale indépendante des preuves Lean (2026-12-14)
+
+- **Rapport :** `docs/validation-finale-preuves.md` ; sorties archivées
+  dans `docs/validation-finale-sorties/` (index `README.md`).
+- **Arbre validé :** clone Git frais hors OneDrive au SHA exact
+  `441d55a02ebc49f838d7aec4938ae30fdc536890` (enfant de `46a394f`,
+  arbre `lean/` inchangé vérifié via l'API GitHub publique).
+- **Compilation reproduite :** `lake build` 18 266 jobs OK,
+  `lake build mots_verifie` OK, exemples `Reference` OK, fumée de
+  l'exécutable frais OK — après relances sur échecs transitoires de
+  lecture `.olean` et un disque plein (anomalies consignées au
+  rapport §6, aucune anomalie mathématique).
+- **Axiomes contrôlés :** 53 lignes du clone identiques à
+  `docs/audit-axiomes-sortie.txt` ; les 7 théorèmes critiques portent
+  exactement `[propext, Classical.choice, Quot.sound]` ; dépendances
+  déclaratives transitives relevées mécaniquement (27–35 constantes
+  internes `Mots.*` par critique).
+- **Porte automatisée :** nouveau `tools/check_axioms.py` (+ 8 tests
+  synthétiques `tests/test_check_axioms.py`) branché dans le job Lean
+  de la CI à la place du bloc `grep` ; vert sur le clone (rejeu sur
+  sortie capturée) et sur le dépôt local (Lean en direct).
+- **Suite Python :** 168 tests OK (160 + 8 porte).
+- **Verdict maintenu (trois niveaux distincts, rapport §5) :**
+  compilation reproduite ≠ axiomes contrôlés ≠ implémentation Python
+  certifiée ; cette validation ne change rien au statut Niveau A de
+  `mots.py`. Reconstruction Mathlib depuis les sources toujours non
+  exécutée (résidu TCB assumé) ; run CI n°3 à observer après push.

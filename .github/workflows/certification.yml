@@ -56,15 +56,8 @@ jobs:
         run: |
           lake build
           lake build mots_verifie
-      - name: Contrôle des axiomes (aucun sorryAx toléré)
-        working-directory: lean
-        run: |
-          lake env lean Mots/Axioms.lean > axioms.txt 2>&1
-          cat axioms.txt
-          ! grep -q "sorryAx" axioms.txt
-          grep -q "Mots.verifier_sound" axioms.txt
-          grep -q "Mots.bestDP_eq_best" axioms.txt
-          grep -q "Mots.optimal" axioms.txt
+      - name: Contrôle des axiomes (porte automatisée, aucun sorryAx toléré)
+        run: python tools/check_axioms.py
       - name: Exemples de référence
         working-directory: lean
         run: lake env lean --run Mots/Reference.lean

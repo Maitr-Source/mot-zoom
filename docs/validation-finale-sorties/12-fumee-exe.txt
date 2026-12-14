@@ -1,0 +1,16 @@
+$ C:\Users\skull\AppData\Local\Temp\kilo\validation-finale\lean\.lake\build\bin\mots_verifie.exe chien --dico clotures/chien.txt
+exit=0 duree=0.2s
+
+Dictionnaire : clotures/chien.txt (13 mots)
+Mot de depart : « chien » (5 lettres)
+
+  1. chien
+  2. chine
+  3. cine
+  4. nice
+  5. nie
+  6. ne
+  7. en
+
+Resultat : 6 operation(s), de « chien » a « en » (2 lettre(s)).
+Suite optimale exacte (aucun budget, aucun resultat tronque). [0 ms]

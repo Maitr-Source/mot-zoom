@@ -1,0 +1,29 @@
+$ lake build
+exit=0 duree=294.3s
+
+⚠ [18250/18266] Replayed Mots.Basic
+warning: Mots\Basic.lean: imports `Mathlib` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+⚠ [18251/18266] Ran Mots.Basic:irArts
+warning: Mots\Basic.lean: imports `Mathlib` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+⚠ [18260/18266] Replayed Mots.Spec
+warning: Mots/Spec.lean:71:15: This simp argument is unused:
+  List.tail_cons
+
+Hint: Omit it from the simp argument list.
+  [apply] simp only [Finset.mem_singleton]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: Mots/Spec.lean:283:6: Variable name `w` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _w
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: Mots/Spec.lean:289:6: Variable name `w` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _w
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+✔ [18264/18266] Built Mots (149s)
+Build completed successfully (18266 jobs).
