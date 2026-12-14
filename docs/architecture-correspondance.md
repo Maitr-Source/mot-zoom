@@ -104,7 +104,8 @@ Chaîne de correspondance du chemin certifié :
 `verifier_sound` (toute suite affichée par le binaire est admissible) →
 revérification Python `verifier_suite` → égalité avec la DP.
 La confiance résiduelle (compilateur, I/O, plomberie) est inventoriée
-en Phase 8 ; elle est strictement plus petite que « tout CPython ».
+en Phase 8 (`docs/tcb.md`) ; elle est strictement plus petite que
+« tout CPython ».
 
 ## 4. Choix du moteur Lean : mesure `best` vs `bestDP` natifs
 

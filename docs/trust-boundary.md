@@ -211,3 +211,16 @@ entrées. Ils ne couvrent pas non plus le dictionnaire lui-même (choix
 Les scripts de reconstruction du dictionnaire, les commandes de test et les
 commandes Lean sont documentés dans `README.md`, `docs/lean.md` et
 `docs/specification.md`.
+
+## 8. Trusted Computing Base (inventaire Phase 8)
+
+`docs/tcb.md` inventorie, affirmation par affirmation, les composants
+dont la défaillance peut produire un faux résultat sans détection :
+kernel Lean et axiomes (§2.1–2.2), compilateur/runtimé et cache Mathlib
+(§2.3), couche I/O de `Main.lean` (§2.4), CPython 3.10.11/3.12 et
+`unicodedata` (§2.5), identité non authentifiée du binaire moteur et
+fichiers (§2.6), source Lexique non épinglée par hash (§2.7), chaîne CI
+flottante jamais observée sur GitHub (§2.8), validation humaine de la
+spécification en attente (§2.9). Ce document-ci dit ce qui est prouvé,
+testé ou supposé ; `docs/tcb.md` dit **en quoi** la confiance consiste,
+versions épinglées et modes de défaillance à l'appui.

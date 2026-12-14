@@ -33,7 +33,7 @@
 | Interfaces et conversions vérifiées | audit complet + contrats + tests des deux CLI (Phase 6, `docs/interfaces-rapport.md`) |
 | Intégrité du dictionnaire documentée | SHA-256 figé + test d'intégrité (Phase 5) ; source non épinglée |
 | Absence d'hypothèses cachées | énoncés centraux relus en Phase 1 ; revue Phase 3 |
-| Trusted Computing Base documentée | `docs/trust-boundary.md` ; inventaire Phase 8 |
+| Trusted Computing Base documentée | `docs/tcb.md` (inventaire Phase 8) + `docs/trust-boundary.md` |
 | Compilation reproductible | pipeline CI écrit ; exécution GitHub à prouver (Phase 9) |
 | Tests de non-régression réussis | 115 tests OK après Phase 2 |
 | Audit contradictoire terminé | Phase 10 |
@@ -400,3 +400,53 @@
   formalisée comme comportement CPython).
 - **Décision :** Phase 7 terminée. Arrêt avant la Phase 8, conformément
   à l'instruction (validation utilisateur requise avant toute Phase 8).
+
+## Mission 2 — Phase 8 : inventaire de la Trusted Computing Base
+
+- **Objectif :** inventorier exhaustivement ce en quoi consiste la
+  confiance — affirmation par affirmation — avec versions épinglées
+  revérifiées, modes de défaillance (silencieux/bruyant) et
+  atténuations, sans modifier de code de production.
+- **Travaux réalisés :** nouveau `docs/tcb.md` : TCB par affirmation
+  (modèle → binaire → `--certifie` → défaut Python → dictionnaire →
+  CI) ; kernel Lean 4.36.0 (`611c117b…`) + Lake 5.0.0 + axiomes
+  `[propext, Classical.choice, Quot.sound]` ; Mathlib `fc4f59e…`
+  (`import Mathlib` effectif dans `Basic.lean`, 8 dépendances
+  transitives épinglées au manifeste) et cache `lake exe cache get`
+  (`.olean` téléchargés, non reconstruits — surface de distribution) ;
+  compilateur/runtimé Lean + compilateur C pour `mots_verifie` ;
+  couche I/O `Main.lean` non prouvée mais testée/fail-safe ;
+  CPython local 3.10.11/Unicode 13.0.0 vs CI 3.12/15.0.0, stdlib seule
+  (8 modules recensés) ; **identité du binaire moteur non authentifiée**
+  (ordre `--moteur` > arbre local > `PATH`, aucun hash épinglé) ;
+  SHA-256 de `D_2` jamais revérifié à l'exécution ; source Lexique 383
+  via `urllib` sans hash d'origine ; chaîne CI flottante (actions `@v4/@v5`,
+  `ubuntu-latest`, Python 3.12 patch flottant, elan installé depuis
+  `master` sans hash) et **exécution GitHub toujours non observée** ;
+  validation humaine de la spécification en attente ; hors-TCB explicite
+  (tests/oracle pour les preuves, `sitegrab/`, `archive/`, licence absente).
+- **Fichiers modifiés :** `docs/tcb.md` (nouveau), `docs/trust-boundary.md`
+  (§8), `docs/certification.md` (§5, §7), `docs/architecture-correspondance.md`
+  (renvoi), ce fichier (critère TCB + cette section). **Aucun code ni
+  théorème modifié.**
+- **Commandes et résultats réels :**
+  - Versions locales revérifiées : Python 3.10.11, Unicode 13.0.0,
+    Lean 4.36.0 `611c117b…`, Lake 5.0.0.
+  - Grep `sorry|unsafe|native_decide|ofReduceBool|extern|implemented_by`
+    sur `lean/` : occurrences uniquement en commentaires.
+  - `lake env lean Mots/Axioms.lean` relancé : 33 théorèmes,
+    `[propext, Classical.choice, Quot.sound]` uniquement, ni `sorryAx`
+    ni `Lean.ofReduceBool`.
+  - Imports Python de `mots.py` énumérés par AST : stdlib uniquement.
+  - Suite complète relancée : **157 tests OK** (16,2 s), inchangée —
+    aucun code touché dans cette phase.
+- **Anomalies détectées :** aucune anomalie nouvelle de correction ;
+  l'inventaire confirme et précise les surfaces déjà connues (CI
+  flottante, elan `master`, cache Mathlib téléchargé, binaire moteur
+  non authentifié, hash du dictionnaire non revérifié à l'exécution).
+  Traitement (pinning, reconstruction depuis les sources) : Phase 9.
+- **Risques résiduels :** inchangés sur le fond ; ils sont désormais
+  énumérés avec leurs versions exactes dans `docs/tcb.md` §3.
+- **Décision :** Phase 8 terminée. Arrêt avant la Phase 9 (reproductibilité
+  de la compilation et exécution GitHub observée), conformément à
+  l'instruction de ne procéder phase par phase que sur validation.

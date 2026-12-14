@@ -68,6 +68,8 @@ pas une preuve d'équivalence pour toutes les entrées (voir
 
 ## 5. Audit des dépendances (Phase 8)
 
+Inventaire TCB complet et argumenté : `docs/tcb.md` (Phase 8). Synthèse :
+
 | Élément | Version / épingle |
 |---|---|
 | Python local | 3.10.11, Unicode 13.0.0 (`unicodedata`) |
@@ -105,7 +107,8 @@ lake env lean --run Mots/Reference.lean        # 3 exemples (aussi prouvés par 
 2. Normalisation Unicode `ν` (version de données Unicode de l'interpréteur).
 3. Contenu et provenance linguistiques de `mots_fr.txt`.
 4. Chaîne de fabrication : CPython, compilateur/runtime Lean, CI
-   (actions à étiquettes flottantes, script elan non épinglé).
+   (actions à étiquettes flottantes, script elan non épinglé) — inventaire
+   détaillé et recommandations de pinning dans `docs/tcb.md` §2.8 (Phase 9).
 5. Ressources : terminaison prouvée au niveau modèle ; la récursion Python
    est bornée (20 000 cadres, pile géante jusqu'à 128 Mio) et échoue
    bruyamment au-delà — jamais de faux résultat silencieux.
