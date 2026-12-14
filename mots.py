@@ -177,16 +177,27 @@ def trouver_dico(chemin):
 
 
 def charger_dictionnaire(chemin, longueur_min):
-    """Charge les mots (minuscules, sans accents, a-z) de longueur >= longueur_min."""
+    """Charge les mots (minuscules, sans accents, a-z) de longueur >= longueur_min.
+
+    Toute erreur d'ouverture ou de lecture (fichier absent, permission
+    refusée, répertoire, erreur disque) est une entrée invalide au sens du
+    contrat §10.10 : message sur stderr et code de sortie 2, jamais de
+    traceback non contrôlé. Les octets indécodables en UTF-8 sont remplacés
+    (`errors="replace"`) puis filtrés par le test `a-z` ci-dessous.
+    """
     mots = set()
-    with open(chemin, encoding="utf-8", errors="replace") as fichier:
-        for ligne in fichier:
-            mot = ligne.strip()
-            if not mot:
-                continue
-            mot = normaliser(mot) if not mot.isascii() else mot.lower()
-            if len(mot) >= longueur_min and mot.isascii() and mot.isalpha():
-                mots.add(mot)
+    try:
+        with open(chemin, encoding="utf-8", errors="replace") as fichier:
+            for ligne in fichier:
+                mot = ligne.strip()
+                if not mot:
+                    continue
+                mot = normaliser(mot) if not mot.isascii() else mot.lower()
+                if len(mot) >= longueur_min and mot.isascii() and mot.isalpha():
+                    mots.add(mot)
+    except OSError as erreur:
+        _sortir_entree_invalide(
+            f"Dictionnaire illisible : {chemin} ({erreur.strerror or erreur})")
     return mots
 
 
@@ -450,10 +461,11 @@ def main():
     args = parseur.parse_args()
 
     if not args.mot:
-        parseur.print_help()
-        print()
-        print("Exemple : python mots.py chien")
-        return
+        # Contrat §10.10 : un argument manquant est une entrée invalide (code 2),
+        # pas un succès. L'aide reste affichée, sur stderr.
+        parseur.print_help(sys.stderr)
+        _sortir_entree_invalide(
+            "Aucun mot de depart fourni. Exemple : python mots.py chien")
 
     if args.min < 1:
         _sortir_entree_invalide("--min doit etre un entier superieur ou egal a 1.")

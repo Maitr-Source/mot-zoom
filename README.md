@@ -194,7 +194,7 @@ python tests/scan_all_words.py           # admissibilité sur les 85 574 départ
 python tests/find_counterexample_v1.py   # réfute l'optimalité de v1
 ```
 
-* `unittest` : **110 tests** (normalisation et chargement du dictionnaire,
+* `unittest` : **115 tests** (normalisation et chargement du dictionnaire,
   transitions, admissibilité des chemins, garde-fou d'affichage, comparaison
   à l'oracle, cas limites, CLI de bout en bout — codes de sortie, `--arbre`,
   déterminisme — et comparaison **exhaustive** à l'oracle sur tous les petits

@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mots import _executer_pile_geante
+from mots import _executer_pile_geante, charger_dictionnaire
 
 RACINE = Path(__file__).resolve().parent.parent
 PROGRAMME = RACINE / "mots.py"
@@ -97,6 +97,37 @@ class TestCliEntreesInvalides(unittest.TestCase):
             ["abc", "--dico", "fichier_inexistant_xyz.txt"], None)
         self.assertEqual(code, 2)
         self.assertIn("introuvable", erreur)
+
+    def test_argument_manquant_code2(self):
+        # Régression anomalie A : aucun mot fourni => entrée invalide (code 2),
+        # jamais le code 0 d'un succès.
+        code, sortie, erreur = _executer([], PETIT_DICO)
+        self.assertEqual(code, 2)
+        self.assertIn("Aucun mot de depart", erreur)
+        self.assertNotIn("Suite optimale", sortie)
+
+    def test_mot_vide_code2(self):
+        code, _, _ = _executer([""], PETIT_DICO)
+        self.assertEqual(code, 2)
+
+    def test_dico_repertoire_code2(self):
+        # Un répertoire passé en dictionnaire est rejeté proprement (code 2).
+        code, _, erreur = _executer(["abc", "--dico", str(RACINE / "tests")], None)
+        self.assertEqual(code, 2)
+        self.assertIn("introuvable", erreur)
+
+    def test_dico_vide_code2(self):
+        code, _, erreur = _executer(["abc"], "")
+        self.assertEqual(code, 2)
+        self.assertIn("aucun mot exploitable", erreur)
+
+    def test_chargeur_illisible_code2(self):
+        # Régression anomalie B : charger_dictionnaire sur un chemin absent
+        # (FileNotFoundError, même branche que PermissionError/OSError) doit
+        # sortir avec le code 2 du contrat, pas lever un traceback.
+        with self.assertRaises(SystemExit) as contexte:
+            charger_dictionnaire(RACINE / "fichier_inexistant_xyz.txt", 1)
+        self.assertEqual(contexte.exception.code, 2)
 
 
 class TestCliArbre(unittest.TestCase):
