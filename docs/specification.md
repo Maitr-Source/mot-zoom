@@ -409,8 +409,11 @@ du jeu (§4) ni la définition d'optimalité (§6.1).
    (`910e5e381b81ea272286a0c7c9101e48dcfa85190ac1ff308397f00231b77beb`,
    85 574 mots, format vérifié par test : un mot par ligne, triés, uniques,
    `a-z`, longueur ≥ 2 ; source Lexique 3.83 via
-   `tools/build_dictionnaire.py`, non épinglée par hash — seul le produit
-   est figé). Toute autre valeur de `m` au chargement filtre `D_2` à
+   `tools/build_dictionnaire.py`, épinglée par SHA-256 du TSV source
+   (`637ba37a767a66679c48371d673ece50cbf541b49a4e40e598963d4f3fbce52b`,
+   25 850 780 octets) : la reconstruction depuis cette source, contrôlée
+   par le script avant tout calcul, redonne exactement le produit figé
+   ci-dessus — seul le produit est distribué, la source ne l'est pas). Toute autre valeur de `m` au chargement filtre `D_2` à
    `|w| ≥ m` (Python) — le modèle Lean, lui, reçoit un `Finset` quelconque
    et applique `m` dans `Step` ; les deux lectures coïncident sur les suites.
 6. **Variante stricte.** `--strict` exige `s ∈ D` ; sinon erreur de code 2

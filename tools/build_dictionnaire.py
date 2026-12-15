@@ -3,7 +3,9 @@
 """Reconstruit `mots_fr.txt` à partir de Lexique 3.83.
 
 Source : https://www.lexique.org/databases/Lexique383/Lexique383.tsv
-(TSV, ~25,8 Mo, encodage UTF-8).
+(TSV, 25 850 780 octets, encodage UTF-8), épinglée par SHA-256
+(`SHA256_SOURCE_EPINGLE`, vérifié par reconstruction bit-identique de
+`mots_fr.txt` le 2026-12-15 ; Phase 4 du plan de bout en bout).
 
 Règles (décision D5 de `docs/specification.md`) :
 
@@ -20,12 +22,28 @@ Exemple :
 """
 
 import argparse
+import hashlib
 import sys
 import unicodedata
 import urllib.request
 from pathlib import Path
 
 URL = "https://www.lexique.org/databases/Lexique383/Lexique383.tsv"
+
+# SHA-256 du TSV Lexique383.tsv téléchargé le 2026-12-15 (25 850 780 octets).
+# La reconstruction depuis cette source redonne exactement le SHA-256 de
+# `mots_fr.txt` (910e5e38…b77beb, 85 574 mots) : provenance épinglée.
+SHA256_SOURCE_EPINGLE = \
+    "637ba37a767a66679c48371d673ece50cbf541b49a4e40e598963d4f3fbce52b"
+
+
+def sha256_fichier(chemin):
+    """SHA-256 d'un fichier, lu par blocs."""
+    empreinte = hashlib.sha256()
+    with open(chemin, "rb") as fichier:
+        for bloc in iter(lambda: fichier.read(1 << 20), b""):
+            empreinte.update(bloc)
+    return empreinte.hexdigest()
 
 
 def sans_accents(texte):
@@ -70,6 +88,11 @@ def construire(chemin_source, seuil, longueur_min):
 
 
 def main():
+    for flux in (sys.stdout, sys.stderr):
+        try:
+            flux.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError):
+            pass
     parseur = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parseur.add_argument("--source", default="Lexique383.tsv",
                          help="fichier Lexique383.tsv (défaut : ./Lexique383.tsv)")
@@ -81,6 +104,10 @@ def main():
                          help="longueur minimale d'un mot (défaut : 2)")
     parseur.add_argument("--telecharger", action="store_true",
                          help="télécharge Lexique383.tsv dans --source s'il est absent")
+    parseur.add_argument("--sha256", default=None,
+                         help="SHA-256 attendu de la source (défaut : valeur "
+                              "épinglée SHA256_SOURCE_EPINGLE ; 'aucune' "
+                              "désactive le contrôle)")
     args = parseur.parse_args()
 
     if args.min < 1 or args.seuil < 0:
@@ -93,6 +120,22 @@ def main():
                      "Télécharge-la avec --telecharger ou indique --source.")
         print(f"Téléchargement de {URL} -> {source} ...")
         urllib.request.urlretrieve(URL, source)
+
+    if args.sha256 == "aucune":
+        attendu = None
+    elif args.sha256 is not None:
+        attendu = args.sha256.lower()
+    else:
+        attendu = SHA256_SOURCE_EPINGLE
+    if attendu is not None:
+        if len(attendu) != 64 or any(
+                c not in "0123456789abcdef" for c in attendu):
+            sys.exit(f"--sha256 doit être 'aucune' ou 64 chiffres "
+                     f"hexadécimaux : {args.sha256!r}")
+        obtenu = sha256_fichier(source)
+        if obtenu != attendu:
+            sys.exit(f"Source refusée : SHA-256 obtenu {obtenu}, attendu "
+                     f"{attendu} (--sha256) ; reconstruction abandonnée.")
 
     mots = construire(source, args.seuil, args.min)
     sortie = Path(args.sortie)

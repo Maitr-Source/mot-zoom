@@ -154,17 +154,22 @@ restant hors preuve, mais elle est courte et testée des deux CLI.
 | Élément | Valeur |
 |---|---|
 | Produit | `mots_fr.txt`, SHA-256 `910e5e381b81ea272286a0c7c9101e48dcfa85190ac1ff308397f00231b77beb`, 85 574 mots uniques triés `a-z`, longueurs 2–21 |
-| Source | `https://www.lexique.org/databases/Lexique383/Lexique383.tsv` (Lexique 3.83), lue par `tools/build_dictionnaire.py` via `urllib` |
+| Source | `https://www.lexique.org/databases/Lexique383/Lexique383.tsv` (Lexique 3.83, 25 850 780 octets), lue par `tools/build_dictionnaire.py` via `urllib`, épinglée par SHA-256 `637ba37a767a66679c48371d673ece50cbf541b49a4e40e598963d4f3fbce52b` (contrôle par défaut du script avant reconstruction ; reconstruction bit-identique vérifiée le 2026-12-15) |
 | Filtre documenté | fréquence ≥ 0,1/million, entrées non capitalisées (décision éditoriale) |
 
-- **TCB :** le script de construction, le site source (HTTPS, non
-  épinglé par hash), et la vérification externe du SHA-256. Si le fichier
+- **TCB :** le script de construction et la vérification externe du
+  SHA-256 du produit. La source est épinglée par hash et contrôlée par
+  défaut avant reconstruction (un fichier différent du dépôt source est
+  refusé) ; reste supposé que la valeur épinglée correspond bien au TSV
+  authentique de Lexique 3.83 (constat de reconstruction du 2026-12-15).
+  Si le fichier
   chargé n'est pas `D_2`, les programmes résolvent fidèlement le
   problème pour **ce** dictionnaire : l'optimalité modèle reste vraie,
   l'affirmation « sur `D_2` » devient fausse.
-- **Atténuation :** hash figé + test d'intégrité (Phase 5) ; une source
-  modifiée produit un fichier d'hash différent, détecté si l'on
-  reconstruit et compare.
+- **Atténuation :** hash du produit figé + test d'intégrité ;
+  reconstruction depuis la source épinglée redonnant le produit à
+  l'identique (vérifiée, `tests/test_build_dictionnaire.py` pour le
+  mécanisme d'épinglage).
 - **Hors preuve :** la valeur linguistique du contenu (mots manquants,
   formes limites) — cf. `docs/trust-boundary.md` §5.
 

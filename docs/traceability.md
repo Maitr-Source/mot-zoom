@@ -14,7 +14,7 @@
 | 2 Domaine certifié | `m ≥ 1`, `D ⊆ Σ*` fini, `|s| ≥ m` ; hors domaine sans suite revendiquée | `optimal_spec` (sous `|s| ≥ m`), `best_short_start*`, `pathFrom_short_start_eq`, `best_empty_dict` | précédence hors-domaine-avant-chargement (`test_cli`, `test_lean_cli`) |
 | 3 Alphabet/fermetures | `Σ = {a..z}`, ordre des points de code | `Reach.sigmaWord`, `sigmaWord_tail`, `isSigmaWordB_eq_true`, `sigma_lex_iff` | `test_normalisation` |
 | 4 Normalisation | `ν` partielle ; échecs → code 2 (départ) / exclusion (lignes) | contrat *post*-normalisation : `parseDict`, `mem_parseDict`, `parseDict_subset_sigma`, `parseDict_length_ge`, `optimal_spec_sigma` | `ν` elle-même **testée** (`test_normalisation`, garde de version Unicode) ; chargeurs (`test_lean_cli`, divergence UTF-8 Phase 10 épinglée) |
-| 5 Dictionnaire réel | `D_2` figé par SHA-256, format | — (donnée externe) | `test_dictionnaire_reel` (hash, tri, unicité, format) ; provenance Lexique **non épinglée** (reste Phase 4) |
+| 5 Dictionnaire réel | `D_2` figé par SHA-256, format | — (donnée externe) | `test_dictionnaire_reel` (hash, tri, unicité, format) ; provenance Lexique **épinglée** (hash source `637ba37a…e52b`, reconstruction bit-identique vérifiée le 2026-12-15 ; `test_build_dictionnaire`) |
 | 6 `--strict` | `s ∈ D` exigé (code 2 sinon) | `optimal_strict` | CLI des deux moteurs |
 | 7 Unicité | résultat unique | `eq_best_of_dominates` | déterminisme multi-graines (`test_cli`) |
 | 8 `--arbre` | affichage borné, troncature signalée, **non certifié** | — (hors revendication) | `test_cli` (budget/plafond) |
