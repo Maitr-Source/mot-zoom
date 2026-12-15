@@ -43,6 +43,27 @@ open Mots
 /-- Affiche un mot. -/
 def showWord (w : Word) : String := String.ofList w
 
+/-- Inversion de `showWord` : relire la chaîne affichée redonne le mot
+(Phase 2 du plan de bout en bout : le format d'affichage est sans
+ambiguïté). -/
+theorem showWord_toList (w : Word) : (showWord w).toList = w := by
+  simp [showWord]
+
+/-- `showWord` est injectif : deux mots distincts ne s'affichent jamais
+de la même façon. -/
+theorem showWord_injective : Function.Injective showWord := by
+  intro a b h
+  have h' := congrArg String.toList h
+  simpa [showWord_toList] using h'
+
+/-- La longueur affichée est la longueur du mot. -/
+theorem showWord_length (w : Word) : (showWord w).length = w.length := by
+  simp [showWord]
+
+#print axioms showWord_toList
+#print axioms showWord_injective
+#print axioms showWord_length
+
 /-- Vrai si la chaîne ne contient que des lettres `a-z` (contrat d'entrée de
 la spécification : l'exécutable ne traite que des mots déjà normalisés). -/
 def isSigmaWord (s : String) : Bool :=
@@ -61,17 +82,68 @@ theorem isSigmaWord_eq_isSigmaWordB (s : String) :
 -- `Mots/Axioms.lean` ; sa dépendance est imprimée au build de l'exécutable.
 #print axioms isSigmaWord_eq_isSigmaWordB
 
-/-- Charge un dictionnaire (un mot par ligne). Les lignes vides et celles qui
+/-- Étape pure du chargement : ajoute la ligne si, après `trimAscii`,
+elle est non vide et sur `a-z` (contrat §10.4). -/
+def loadStep (acc : Finset Word) (line : String) : Finset Word :=
+  if (decide (line.trimAscii.toString ≠ "") &&
+      isSigmaWord line.trimAscii.toString) then
+    insert line.trimAscii.toString.toList acc
+  else acc
+
+/-- **Noyau pur du chargement** (Phase 2 du plan de bout en bout) :
+`loadDict` ne fait plus que lire le fichier puis appliquer cette
+fonction au contenu — tout le parsing est pur et prouvable. Seul le
+décodage UTF-8 opéré par `IO.FS.readFile` reste du runtime Lean
+(hors preuve, comme le compilateur). -/
+def loadPure (content : String) : Finset Word :=
+  (content.splitOn "\n").foldl loadStep ∅
+
+/-- **Contrat du chargement** (miroir de `parseDict_subset_sigma` pour
+le chargeur de l'exécutable) : tout mot chargé est sur `a-z`. -/
+theorem loadStep_subset_sigma {acc : Finset Word} {line : String}
+    (hacc : ∀ w ∈ acc, SigmaWord w) :
+    ∀ w ∈ loadStep acc line, SigmaWord w := by
+  intro w hw
+  unfold loadStep at hw
+  by_cases hcond : (decide (line.trimAscii.toString ≠ "") &&
+      isSigmaWord line.trimAscii.toString) = true
+  · rw [if_pos hcond] at hw
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+    obtain ⟨-, hsigma⟩ := hcond
+    rw [Finset.mem_insert] at hw
+    cases hw with
+    | inl hEq =>
+        subst hEq
+        apply isSigmaWordB_eq_true.mp
+        rw [← isSigmaWord_eq_isSigmaWordB]
+        exact hsigma
+    | inr hwacc => exact hacc w hwacc
+  · rw [if_neg hcond] at hw
+    exact hacc w hw
+
+theorem loadPure_subset_sigma (s : String) :
+    ∀ w ∈ loadPure s, SigmaWord w := by
+  have aux : ∀ (l : List String) (acc : Finset Word),
+      (∀ w ∈ acc, SigmaWord w) → ∀ w ∈ l.foldl loadStep acc, SigmaWord w := by
+    intro l
+    induction l with
+    | nil => intro acc hacc w hw; exact hacc w hw
+    | cons line rest ih =>
+        intro acc hacc w hw
+        exact ih (loadStep acc line) (loadStep_subset_sigma hacc) w hw
+  unfold loadPure
+  exact aux _ ∅ (by simp)
+
+#print axioms loadStep_subset_sigma
+#print axioms loadPure_subset_sigma
+
+/-- Charge un dictionnaire (un mot par ligne) : lecture du fichier,
+puis le noyau pur `loadPure`. Les lignes vides et celles qui
 contiennent un caractère hors `a-z` sont exclues (contrat §10.4 de la
 spécification) : le `Finset` obtenu est inclus dans `Σ*`. -/
 def loadDict (path : String) : IO (Finset Word) := do
   let content ← IO.FS.readFile path
-  let mut acc : Finset Word := ∅
-  for line in content.splitOn "\n" do
-    let t := line.trimAscii.toString
-    if t ≠ "" && isSigmaWord t then
-      acc := insert t.toList acc
-  return acc
+  return loadPure content
 
 /-- Options de la ligne de commande. -/
 structure Options where
@@ -104,6 +176,63 @@ def parseArgs (args : List String) : Except String Options :=
         else .error s!"argument inattendu : {a}"
   go args {}
 
+/-- **Pré-contrôle pur des arguments** (Phase 2 du plan de bout en
+bout) : première tranche de `runPure`. Reproduit *dans le même ordre*
+les validations de `main` qui ne touchent pas au fichier (précédence
+figée §10.10) : `--min` invalide → mot absent → mot hors `a-z` →
+hors domaine (code 0 signalé) → `ok` (chargement autorisé). -/
+inductive Precheck where
+  | minLenInvalide
+  | motAbsent
+  | motHorsAlphabet
+  | horsDomaine
+  | ok
+  deriving DecidableEq, Repr
+
+/-- Décision pure de précedence, avant tout accès fichier. -/
+def precheck (o : Options) : Precheck :=
+  if o.minLen < 1 then .minLenInvalide
+  else if o.mot.isEmpty then .motAbsent
+  else if !isSigmaWord o.mot then .motHorsAlphabet
+  else if o.mot.toList.length < o.minLen then .horsDomaine
+  else .ok
+
+/-- Le chargement est autorisé exactement dans le domaine de la
+spécification (§10.2/§10.10) : `minLen ≥ 1`, mot non vide sur `a-z`,
+longueur au moins `minLen`. -/
+theorem precheck_ok_iff {o : Options} :
+    precheck o = .ok ↔
+      1 ≤ o.minLen ∧ o.mot.isEmpty = false ∧ isSigmaWord o.mot = true ∧
+        o.minLen ≤ o.mot.toList.length := by
+  unfold precheck
+  by_cases h1 : o.minLen < 1 <;> by_cases h2 : o.mot.isEmpty = true <;>
+    by_cases h3 : isSigmaWord o.mot = true <;>
+    by_cases h4 : o.mot.toList.length < o.minLen <;> simp_all <;> omega
+
+/-- Branche `--min` invalide : caractérisation exacte. -/
+theorem precheck_minLenInvalide_iff {o : Options} :
+    precheck o = .minLenInvalide ↔ o.minLen < 1 := by
+  unfold precheck
+  by_cases h1 : o.minLen < 1
+  · simp [h1]
+  · simp only [h1, if_false]
+    split_ifs <;> simp_all
+
+/-- Branche hors domaine : elle n'est atteinte que si toutes les
+validations d'erreur précédentes passent (précédence §10.10). -/
+theorem precheck_horsDomaine_iff {o : Options} :
+    precheck o = .horsDomaine ↔
+      1 ≤ o.minLen ∧ o.mot.isEmpty = false ∧ isSigmaWord o.mot = true ∧
+        o.mot.toList.length < o.minLen := by
+  unfold precheck
+  by_cases h1 : o.minLen < 1 <;> by_cases h2 : o.mot.isEmpty = true <;>
+    by_cases h3 : isSigmaWord o.mot = true <;>
+    by_cases h4 : o.mot.toList.length < o.minLen <;> simp_all <;> omega
+
+#print axioms precheck_ok_iff
+#print axioms precheck_minLenInvalide_iff
+#print axioms precheck_horsDomaine_iff
+
 /-- **Le contrôle interne ne peut pas échouer sur le chemin canonique**
 (plan de certification de bout en bout, Phase 2) : la suite du moteur au
 carburant utilisé par `main` est admissible (`optimal`) et tout chemin
@@ -116,51 +245,65 @@ theorem verifier_best_canonical (D : Finset Word) (m : Nat) (start : Word) :
 
 #print axioms verifier_best_canonical
 
-/-- Point d'entrée. -/
-def main (args : List String) : IO Unit := do
+/-- Corps du programme (coquille IO autour du moteur prouvé et du
+noyau pur `precheck`/`loadPure`). -/
+def mainIO (args : List String) : IO Unit := do
   match parseArgs args with
   | .error e =>
       IO.eprintln e
       IO.eprintln "usage : mots_verifie <mot> [--dico FICHIER] [--min N] [--strict]"
       IO.Process.exit 2
   | .ok o =>
-      if o.minLen < 1 then
-        IO.eprintln "--min doit être un entier supérieur ou égal à 1."
-        IO.Process.exit 2
-      -- Précedence figée (même contrat que `mots.py`, §10.10) : les
-      -- validations sur les seuls arguments priment sur l'accès au fichier.
-      if o.mot.isEmpty then
-        IO.eprintln "usage : mots_verifie <mot> [--dico FICHIER] [--min N] [--strict]"
-        IO.Process.exit 2
-      if !isSigmaWord o.mot then
-        IO.eprintln s!"« {o.mot} » n'est pas composé uniquement de lettres (a-z)."
-        IO.Process.exit 2
-      let start := o.mot.toList
-      if start.length < o.minLen then
-        IO.println s!"Mot hors domaine : sa longueur ({start.length}) est inferieure a la longueur minimale demandee ({o.minLen})."
-        return
-      let D ← try loadDict o.dico catch e => do
-        IO.eprintln s!"Dictionnaire illisible : {o.dico} ({e})"
-        IO.Process.exit 2
-      if o.strict && start ∉ D then
-        IO.eprintln s!"« {o.mot} » est absent du dictionnaire (option --strict)."
-        IO.Process.exit 2
-      IO.println s!"Dictionnaire : {o.dico} ({D.card} mots)"
-      IO.println s!"Mot de depart : « {o.mot} » ({start.length} lettres)"
-      let S := insert start D
-      let t0 ← IO.monoMsNow
-      let r := best D o.minLen (S.card - 1) start {start}
-      let t1 ← IO.monoMsNow
-      if verifier D o.minLen start r then
-        IO.println ""
-        let mut i : Nat := 1
-        for w in r do
-          IO.println s!"  {i}. {showWord w}"
-          i := i + 1
-        let dernier := (r.reverse.head?).getD []
-        IO.println ""
-        IO.println s!"Resultat : {r.length - 1} operation(s), de « {o.mot} » a « {showWord dernier} » ({dernier.length} lettre(s))."
-        IO.println s!"Suite optimale exacte (aucun budget, aucun resultat tronque). [{t1 - t0} ms]"
-      else
-        IO.eprintln "ERREUR : la suite calculee n'est pas admissible."
-        IO.Process.exit 3
+      match precheck o with
+      | .minLenInvalide =>
+          IO.eprintln "--min doit être un entier supérieur ou égal à 1."
+          IO.Process.exit 2
+      | .motAbsent =>
+          IO.eprintln "usage : mots_verifie <mot> [--dico FICHIER] [--min N] [--strict]"
+          IO.Process.exit 2
+      | .motHorsAlphabet =>
+          IO.eprintln s!"« {o.mot} » n'est pas composé uniquement de lettres (a-z)."
+          IO.Process.exit 2
+      | .horsDomaine =>
+          IO.println s!"Mot hors domaine : sa longueur ({o.mot.toList.length}) est inferieure a la longueur minimale demandee ({o.minLen})."
+          return
+      | .ok =>
+          let start := o.mot.toList
+          let D ← try loadDict o.dico catch e => do
+            IO.eprintln s!"Dictionnaire illisible : {o.dico} ({e})"
+            IO.Process.exit 2
+          if o.strict && start ∉ D then
+            IO.eprintln s!"« {o.mot} » est absent du dictionnaire (option --strict)."
+            IO.Process.exit 2
+          IO.println s!"Dictionnaire : {o.dico} ({D.card} mots)"
+          IO.println s!"Mot de depart : « {o.mot} » ({start.length} lettres)"
+          let S := insert start D
+          let t0 ← IO.monoMsNow
+          let r := best D o.minLen (S.card - 1) start {start}
+          let t1 ← IO.monoMsNow
+          if verifier D o.minLen start r then
+            IO.println ""
+            let mut i : Nat := 1
+            for w in r do
+              IO.println s!"  {i}. {showWord w}"
+              i := i + 1
+            let dernier := (r.reverse.head?).getD []
+            IO.println ""
+            IO.println s!"Resultat : {r.length - 1} operation(s), de « {o.mot} » a « {showWord dernier} » ({dernier.length} lettre(s))."
+            IO.println s!"Suite optimale exacte (aucun budget, aucun resultat tronque). [{t1 - t0} ms]"
+          else
+            IO.eprintln "ERREUR : la suite calculee n'est pas admissible."
+            IO.Process.exit 3
+
+/-- Point d'entrée : toute exception IO non interceptée plus bas
+(stdout fermé, erreur d'écriture…) devient un échec bruyant de code 3
+(Phase 2 : aucun traceback hors contrat). Les `IO.Process.exit`
+internes terminent le processus et ne sont pas interceptés par ce
+`catch`. -/
+def main (args : List String) : IO Unit := do
+  try
+    mainIO args
+  catch e =>
+    try IO.eprintln s!"ERREUR : echec d'entree/sortie ({e})."
+    catch _ => pure ()
+    IO.Process.exit 3
