@@ -28,9 +28,9 @@ Prérequis bloquant de tout le reste.
   consignés. **En attente (action utilisateur — non réalisable par une
   session automatisée).**
 - [x] Porte automatisée d'axiomes branchée en CI
-  (`tools/check_axioms.py`, commit `084653b`) ; **reste à pousser**
-  (SSH de la session d'exécution sans clé : `Permission denied
-  (publickey)`) puis observer le run CI n°3.
+  (`tools/check_axioms.py`, commit `084653b`) ; **poussée en attente**
+  (SSH de la session sans clé : `Permission denied (publickey)`,
+  une tentative) puis observer le run CI.
 - [ ] Matrice des configurations certifiées : points d'entrée
   (`mots_verifie` direct ; `mots.py --certifie` durci), plateformes,
   versions épinglées, `--strict` inclus, `--arbre` hors certification.
@@ -160,15 +160,15 @@ Variante réduite si l'effort doit être borné : binaire direct seul,
 Linux seul, entrées ASCII seules, dictionnaire quelconque — Phases
 0, 2, 4.1 et 6 suffisent.
 
-## 9. État au 2026-12-14
+## 9. État au 2026-12-15
 
 | Phase | État |
 |---|---|
-| 0 Gel/spec | Matrice de traçabilité livrée (`docs/traceability.md`) ; validation humaine et push/run CI en attente (action utilisateur) ; porte CI livrée en local (`084653b`) |
-| 1 Production | Manifeste livré (`docs/release-manifest.json`) ; double relink : hashes **différents** (reproductibilité bit-à-bit non établie) ; Mathlib-sources et signature : restants |
-| 2 I/O Lean | Complétude du vérificateur prouvée (`verifier_complete`, `verifier_best_canonical`, porte 55 verte) ; extraction `runPure`/`parseArgs_spec`/UTF-8 : restantes |
-| 3 Enveloppe | `--moteur-sha256` + parseur strict livrés (tests `test_sha_options`) ; timeout/plafond sortie : restant |
-| 4 Entrées | `--dico-sha256` livré (octets lus une fois) ; provenance épinglée et sortie complète de `ν` du chemin certifié : restantes |
-| 5 Moteur rapide | Budget clôture en test (`test_moteur_budget`) ; chargement/index/clôture prouvés : restants |
-| 6 Assurance | Porte d'axiomes, 186 tests, exemple vérifié, gate `tools/release_check.py` livré ; fuzz permanent et relecture tiers : restants |
-| 7 Claim | Documentation continue (spec §10.12, traçabilité, TCB à jour) ; claim final : après les phases ci-dessus |
+| 0 Gel/spec | Matrice de traçabilité livrée (`docs/traceability.md`) ; **validation humaine en attente** (action utilisateur — non réalisable par une session automatisée) ; porte CI livérée en local et verte (`084653b`) ; push/run CI bloqué par l'absence de clé SSH de la session (une tentative poussée, `Permission denied`) |
+| 1 Production | Manifeste livré (`docs/release-manifest.json`) ; double relink : hashes différents initialement (cause = horodatage COFF du lien lld ; **résolue** par `SOURCE_DATE_EPOCH=0` en CI, docs `docs/reproductibilite.md`, double clean-build identique vérifié localement : exe + 8 oleans identiques) ; reproductibilité bit-à-bit limitée au même environnement/chemin (constaté) ; Mathlib-sources et signature : restants |
+| 2 I/O Lean | Complétude du vérificateur prouvée (`verifier_complete`, `verifier_best_canonical`, porte 55+17 verte) ; noyau pur `precheck`/`loadPure`/`loadFast` prouvé (`loadFast_eq_loadPure`, `loadPure_subset_sigma`) ; équations `parseArgs` partielles (5 branches sur ~12) ; extraction `runPure` complète/UTF-8 : restantes |
+| 3 Enveloppe | `--moteur-sha256` + parseur strict livrés (tests `test_sha_options`) ; **timeout/plafond sortie livrés** (`--moteur-timeout` 600 s, `--moteur-sortie-max` 10 Mo, `Popen` + `kill`, code 3, tests `test_moteur_bornes`) |
+| 4 Entrées | **`--dico-sha256` livré** ; **provenance `D_2` épinglée** : TSV Lexique SHA-256 `637ba37a…e52b` téléchargé, reconstruction bit-identique (`910e5e38…`, diff 0), contrôle par défaut dans `build_dictionnaire.py` (`--sha256`/`aucune`), tests `test_build_dictionnaire` ; sortie complète de `ν` du chemin certifié : restante |
+| 5 Moteur rapide | **Chargeur rapide prouvé égal à `loadPure`** (`loadFast`, tri `mergeSort`, déduplication consécutive, `loadFast_eq_loadPure` ; ~0,4 s sur D_2 complet vs ~12 min annoncé) ; théorème de clôture `best_closureWords_eq` livré ; DP mémoïsée et index anagrammes : restants ; budget test `test_moteur_budget` (clôture < 60 s) + budget chargement |
+| 6 Assurance | Porte d'axiomes, **200 tests**, exemple vérifié, gate `tools/release_check.py` (+ étape clone frais) livrés ; fuzz permanent et relecture tiers : restants |
+| 7 Claim | Documentation continue (spec §10.12, traçabilité, TCB à jour) ; claim final : **après** validation humaine de la spec et push/run CI vert |
