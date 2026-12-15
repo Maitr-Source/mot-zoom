@@ -9,6 +9,7 @@ contrôle interne) ne doit jamais survenir sur des entrées valides.
 
 from __future__ import annotations
 
+import io
 import os
 import subprocess
 import sys
@@ -248,8 +249,22 @@ class TestCliCertifie(unittest.TestCase):
         self.assertIn("1. abc", sortie)
 
     def _main_avec_faux_moteur(self, resultat_moteur):
-        """Exécute main() en processus avec un moteur simulé (subprocess.run
-        remplacé) ; retourne le SystemExit levée ou None si succès."""
+        """Exécute main() en processus avec un moteur simulé (subprocess.Popen
+        remplacé, Phase 3 : exécution bornée en délai et volume) ; retourne
+        le SystemExit levée ou None si succès."""
+        corps = resultat_moteur
+
+        class FauxProcessus:
+            def __init__(self):
+                self.stdout = io.BytesIO(corps.stdout.encode("utf-8"))
+                self.stderr = io.BytesIO(corps.stderr.encode("utf-8"))
+
+            def wait(self, timeout=None):
+                return corps.returncode
+
+            def kill(self):
+                pass
+
         with tempfile.TemporaryDirectory() as dossier:
             dico = Path(dossier) / "dico.txt"
             dico.write_text(PETIT_DICO, encoding="utf-8")
@@ -258,8 +273,8 @@ class TestCliCertifie(unittest.TestCase):
             argv = ["mots.py", "abc", "--dico", str(dico), "--certifie",
                     "--moteur", str(faux_moteur)]
             with mock.patch.object(sys, "argv", argv), \
-                    mock.patch.object(mots.subprocess, "run",
-                                      return_value=resultat_moteur):
+                    mock.patch.object(mots.subprocess, "Popen",
+                                      lambda *a, **k: FauxProcessus()):
                 try:
                     mots.main()
                 except SystemExit as sortie_e:

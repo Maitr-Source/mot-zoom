@@ -80,6 +80,12 @@ LONGUEUR_MIN_DEFAUT = 2
 # meilleure suite, lui, n'est JAMAIS plafonné.
 BUDGET_ARBRE = 200_000
 
+# Garde-fous du chemin certifié (Phase 3 du plan de bout en bout) : le moteur
+# Lean délégué (--certifie) est borné en temps et en volume de sortie, lus en
+# continu. Tout dépassement tue le moteur et sort en code 3 (fail-safe).
+DELAI_MOTEUR_DEFAUT = 600.0  # secondes, confortable pour D_2 complet
+SORTIE_MOTEUR_MAX_DEFAUT = 10_000_000  # octets par flux (stdout, stderr)
+
 # Sur Windows, quand la sortie est redirigée (fichier, pipe), Python encode en
 # cp1252 et les accents peuvent casser.  On force l'UTF-8 dans ce cas ; dans
 # un vrai terminal, le comportement par défaut est déjà correct.
@@ -198,26 +204,77 @@ def _suite_depuis_sortie_moteur(sortie):
     return suite
 
 
-def _executer_moteur_certifie(moteur, mot, chemin_dico, longueur_min, strict):
+def _executer_moteur_certifie(moteur, mot, chemin_dico, longueur_min, strict,
+                              delai=None, sortie_max=None):
     """Délègue le calcul au moteur certifié sur le dictionnaire complet
     (aucune clôture calculée en Python dans cette chaîne) et retourne la
-    suite qu'il affiche. Tout échec du moteur est un échec interne (code 3).
+    suite qu'il affiche. Tout échec du moteur — y compris dépassement du
+    délai ou du plafond de sortie (Phase 3) — est un échec interne (code 3).
     """
+    if delai is None:
+        delai = DELAI_MOTEUR_DEFAUT
+    if sortie_max is None:
+        sortie_max = SORTIE_MOTEUR_MAX_DEFAUT
     commande = [str(moteur), mot, "--dico", str(chemin_dico),
                 "--min", str(longueur_min)]
     if strict:
         commande.append("--strict")
     try:
-        resultat = subprocess.run(commande, capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace")
+        processus = subprocess.Popen(
+            commande, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except OSError as erreur:
         _sortir_echec_interne(
             f"ERREUR : impossible d'executer le moteur certifie ({erreur}).")
-    if resultat.returncode != 0:
+    recus = {"stdout": [], "stderr": []}
+    tailles = {"stdout": 0, "stderr": 0}
+    depasse = []
+
+    def _lire(flux, nom):
+        try:
+            while True:
+                bloc = flux.read1(65536) if hasattr(flux, "read1") \
+                    else flux.read(65536)
+                if not bloc:
+                    break
+                recus[nom].append(bloc)
+                tailles[nom] += len(bloc)
+                if sortie_max is not None and tailles[nom] > sortie_max:
+                    depasse.append(nom)
+                    processus.kill()
+                    break
+        except (OSError, ValueError):
+            pass
+
+    lecteurs = [threading.Thread(target=_lire, args=(processus.stdout, "stdout"),
+                                  daemon=True),
+                threading.Thread(target=_lire, args=(processus.stderr, "stderr"),
+                                  daemon=True)]
+    for lecteur in lecteurs:
+        lecteur.start()
+    try:
+        code = processus.wait(timeout=delai)
+    except subprocess.TimeoutExpired:
+        processus.kill()
+        processus.wait()
+        for lecteur in lecteurs:
+            lecteur.join(timeout=5)
         _sortir_echec_interne(
-            f"ERREUR : le moteur certifie a echoue (code {resultat.returncode}) : "
-            f"{resultat.stderr.strip()}")
-    suite = _suite_depuis_sortie_moteur(resultat.stdout)
+            f"ERREUR : le moteur certifie a depasse le delai de "
+            f"{delai:g} s (--moteur-timeout) ; aucun resultat certifie.")
+    for lecteur in lecteurs:
+        lecteur.join(timeout=5)
+    if depasse:
+        _sortir_echec_interne(
+            f"ERREUR : la sortie du moteur certifie ({depasse[0]}) depasse "
+            f"le plafond de {sortie_max} octets (--moteur-sortie-max) ; "
+            "aucun resultat certifie.")
+    sortie = b"".join(recus["stdout"]).decode("utf-8", errors="replace")
+    erreur_moteur = b"".join(recus["stderr"]).decode("utf-8", errors="replace")
+    if code != 0:
+        _sortir_echec_interne(
+            f"ERREUR : le moteur certifie a echoue (code {code}) : "
+            f"{erreur_moteur.strip()}")
+    suite = _suite_depuis_sortie_moteur(sortie)
     if not suite:
         _sortir_echec_interne(
             "ERREUR : aucune suite dans la sortie du moteur certifie.")
@@ -607,6 +664,12 @@ def main():
                          help="SHA-256 attendu du dictionnaire, calculé "
                               "sur les octets effectivement lus ; "
                               "divergence -> code 2")
+    parseur.add_argument("--moteur-timeout", type=float, default=None,
+                         help="délai maximal du moteur certifié, en secondes "
+                              "(--certifie ; défaut : 600)")
+    parseur.add_argument("--moteur-sortie-max", type=int, default=None,
+                         help="plafond, en octets, de chaque flux du moteur "
+                              "certifié (--certifie ; défaut : 10000000)")
     args = parseur.parse_args()
 
     if not args.mot:
@@ -631,6 +694,17 @@ def main():
         _sortir_entree_invalide(
             "--moteur-sha256 exige --certifie : il authentifie le moteur "
             "avant délégation.")
+    if not args.certifie and (args.moteur_timeout is not None
+                              or args.moteur_sortie_max is not None):
+        _sortir_entree_invalide(
+            "--moteur-timeout/--moteur-sortie-max exigent --certifie : ils "
+            "bornent l'exécution du moteur délégué.")
+    if args.moteur_timeout is not None and args.moteur_timeout <= 0:
+        _sortir_entree_invalide(
+            "--moteur-timeout doit etre un nombre de secondes > 0.")
+    if args.moteur_sortie_max is not None and args.moteur_sortie_max <= 0:
+        _sortir_entree_invalide(
+            "--moteur-sortie-max doit etre un nombre d'octets > 0.")
     # Validations pures des formes SHA-256 (avant tout accès fichier).
     sha_moteur_attendu = _sha256_hex_attendu(args.moteur_sha256, "--moteur-sha256")
     sha_dico_attendu = _sha256_hex_attendu(args.dico_sha256, "--dico-sha256")
@@ -703,7 +777,8 @@ def main():
         moteur = _trouver_moteur(args.moteur)
         _verifier_moteur_sha256(moteur, sha_moteur_attendu)
         suite_certifiee = _executer_moteur_certifie(
-            moteur, mot, chemin_dico, args.min, args.strict)
+            moteur, mot, chemin_dico, args.min, args.strict,
+            delai=args.moteur_timeout, sortie_max=args.moteur_sortie_max)
         problemes_cert = verifier_suite(
             jeu, suite_certifiee, mot, exiger_depart=args.strict)
         if problemes_cert:
