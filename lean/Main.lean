@@ -176,6 +176,29 @@ def parseArgs (args : List String) : Except String Options :=
         else .error s!"argument inattendu : {a}"
   go args {}
 
+/-- Caractérisations de `parseArgs` (Phase 2) : les branches de la
+fonction d'analyse qui structurent le contrat §10.10, prouvées par
+réduction. Le parsing complet (toute liste d'arguments) reste à
+caractériser exhaustivement. -/
+theorem parseArgs_nil : parseArgs [] = .ok {} := rfl
+
+theorem parseArgs_dico_sans_valeur :
+    parseArgs ["--dico"] = .error "--dico attend un chemin de dictionnaire" := rfl
+
+theorem parseArgs_min_sans_valeur :
+    parseArgs ["--min"] = .error "--min attend une valeur entière" := rfl
+
+theorem parseArgs_aide :
+    parseArgs ["--aide"] =
+      .error "usage : mots_verifie <mot> [--dico FICHIER] [--min N] [--strict]" := rfl
+
+theorem parseArgs_mot_seul :
+    parseArgs ["chien"] = .ok { mot := "chien" } := rfl
+
+#print axioms parseArgs_nil
+#print axioms parseArgs_dico_sans_valeur
+#print axioms parseArgs_mot_seul
+
 /-- **Pré-contrôle pur des arguments** (Phase 2 du plan de bout en
 bout) : première tranche de `runPure`. Reproduit *dans le même ordre*
 les validations de `main` qui ne touchent pas au fichier (précédence
