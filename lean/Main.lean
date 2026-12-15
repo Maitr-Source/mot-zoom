@@ -268,6 +268,145 @@ theorem verifier_best_canonical (D : Finset Word) (m : Nat) (start : Word) :
 
 #print axioms verifier_best_canonical
 
+/-! ## Clôture atteignable (Phase 5 du plan de bout en bout)
+
+Restreindre le dictionnaire aux mots atteignables depuis le départ ne
+change pas l'optimum : tout chemin admissible ne visite que des mots
+atteignables (lemme de préfixe sur `Reach`), et réciproquement tout
+chemin sur la clôture est un chemin sur le dictionnaire. C'est le
+théorème qui relie formellement l'usage de `tools/closure.py` (tests,
+exemple de référence) au moteur sur dictionnaire complet. -/
+
+/-- Tout trucage d'un chemin `Reach` est encore un chemin `Reach`
+(préfixe se terminant au mot visé). -/
+theorem reach_exists_prefix {D : Finset Word} {m : Nat} :
+    ∀ {vis : Finset Word} {w : Word} {q : List Word},
+      Reach D m vis w q → ∀ {x : Word}, x ∈ q →
+        ∃ p, Reach D m vis w p ∧ x ∈ p ∧ p <+: q := by
+  intro vis w q h
+  induction h with
+  | @stop vis w hw =>
+      intro x hx
+      have hxw : x = w := List.mem_singleton.mp hx
+      exact ⟨[w], Reach.stop hw, List.mem_singleton.mpr hxw, ⟨[], by simp⟩⟩
+  | @more vis w v rest hw hstep hv hr ih =>
+      intro x hx
+      rw [List.mem_cons] at hx
+      cases hx with
+      | inl hxw =>
+          exact ⟨[w], Reach.stop hw, List.mem_singleton.mpr hxw, ⟨rest, by simp⟩⟩
+      | inr hxrest =>
+          obtain ⟨p, hpReach, hxp, hpPre⟩ := ih hxrest
+          obtain ⟨p', hpEq⟩ : ∃ t, p = v :: t := by
+            have hh := hpReach.head
+            cases p with
+            | nil => simp at hh
+            | cons b p' =>
+                have hbv : b = v := Option.some.inj hh
+                subst hbv
+                exact ⟨p', rfl⟩
+          subst hpEq
+          refine ⟨w :: v :: p', Reach.more hw hstep hv hpReach,
+            List.mem_cons_of_mem _ hxp, ?_⟩
+          obtain ⟨t, ht⟩ := hpPre
+          exact ⟨t, by rw [List.cons_append, ht]⟩
+
+/-- La clôture atteignable de `start` dans `D` : les mots de `D`
+apparaissant sur un chemin admissible depuis `start`. -/
+noncomputable def closureWords (D : Finset Word) (m : Nat) (start : Word) :
+    Finset Word :=
+  @Finset.filter Word (fun w => ∃ q, PathFrom D m {start} start q ∧ w ∈ q)
+    (fun w => Classical.propDecidable _) D
+
+theorem mem_closureWords {D : Finset Word} {m : Nat} {start w : Word} :
+    w ∈ closureWords D m start ↔
+      w ∈ D ∧ ∃ q, PathFrom D m {start} start q ∧ w ∈ q := by
+  simp [closureWords, Finset.mem_filter]
+
+theorem closureWords_subset {D : Finset Word} {m : Nat} {start : Word} :
+    closureWords D m start ⊆ D :=
+  fun _ hw => (mem_closureWords.mp hw).1
+
+theorem step_mono_dict {C D : Finset Word} (hCD : C ⊆ D) {m : Nat} {a b : Word}
+    (h : Step C m a b) : Step D m a b :=
+  ⟨h.1, hCD h.2.1, h.2.2⟩
+
+theorem isChain_step_mono {C D : Finset Word} (hCD : C ⊆ D) {m : Nat} :
+    ∀ {l : List Word}, l.IsChain (Step C m) → l.IsChain (Step D m)
+  | [], _ => List.IsChain.nil
+  | [_], _ => List.IsChain.singleton _
+  | a :: b :: rest, h => by
+      obtain ⟨hstep, hchain⟩ := List.isChain_cons_cons.mp h
+      exact List.IsChain.cons_cons (step_mono_dict hCD hstep)
+        (isChain_step_mono hCD hchain)
+
+theorem pathFrom_mono_dict {C D : Finset Word} (hCD : C ⊆ D) {m : Nat}
+    {start : Word} {q : List Word} (h : PathFrom C m {start} start q) :
+    PathFrom D m {start} start q :=
+  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, isChain_step_mono hCD h.2.2.2.2⟩
+
+/-- Tout chemin admissible sur `D` est admissible sur la clôture :
+ses mots de queue sont dans `D` (cibles de transitions) et atteignables
+(préfixe du chemin). -/
+theorem pathFrom_closureWords {D : Finset Word} {m : Nat} {start : Word}
+    {q : List Word} (hq : PathFrom D m {start} start q) :
+    PathFrom (closureWords D m start) m {start} start q := by
+  have hq0 := hq
+  obtain ⟨hvis, hhead, hnodup, htail, hchain⟩ := hq
+  have hreach : ∀ x ∈ q, ∃ p, PathFrom D m {start} start p ∧ x ∈ p := by
+    intro x hx
+    obtain ⟨p, hpR, hxp, -⟩ := reach_exists_prefix (PathFrom.toReach hq0) hx
+    exact ⟨p, reach_iff_pathFrom.mp hpR, hxp⟩
+  have hne_start : ∀ x ∈ q.tail, x ≠ start := by
+    intro x hx hxstart
+    cases q with
+    | nil => simp at hhead
+    | cons w rest =>
+        have hw : w = start := by simpa using hhead
+        subst hw
+        subst hxstart
+        exact (List.nodup_cons.mp hnodup).1 hx
+  have htailC : ∀ x ∈ q.tail, x ∈ closureWords D m start := by
+    intro x hx
+    have hxq : x ∈ q := List.mem_of_mem_tail hx
+    obtain ⟨a, -, hxD, -⟩ := exists_step_of_mem_tail hchain hx
+    exact mem_closureWords.mpr ⟨hxD, hreach x hxq⟩
+  have aux : ∀ {l : List Word}, l.IsChain (Step D m) →
+      (∀ x ∈ l.tail, x ∈ closureWords D m start) →
+      l.IsChain (Step (closureWords D m start) m) := by
+    intro l
+    induction l with
+    | nil =>
+        intro _ _
+        exact List.IsChain.nil
+    | cons a l ih =>
+        intro hc ht
+        cases l with
+        | nil => exact List.IsChain.singleton _
+        | cons b rest =>
+            obtain ⟨hstep, hcrest⟩ := List.isChain_cons_cons.mp hc
+            have hbC : b ∈ closureWords D m start := ht b (by simp)
+            refine List.IsChain.cons_cons ⟨hstep.1, hbC, hstep.2.2⟩ (ih hcrest ?_)
+            intro x hx
+            exact ht x (List.mem_cons_of_mem _ hx)
+  exact ⟨hvis, hhead, hnodup, htail, aux hchain htailC⟩
+
+/-- **Théorème de clôture** : optimiser sur la clôture atteignable
+rend exactement la même suite que sur le dictionnaire complet (aux
+carburants canoniques respectifs). -/
+theorem best_closureWords_eq (D : Finset Word) (m : Nat) (start : Word) :
+    best (closureWords D m start) m
+        ((insert start (closureWords D m start)).card - 1) start {start}
+      = best D m ((insert start D).card - 1) start {start} := by
+  have hPath : PathFrom D m {start} start
+      (best (closureWords D m start) m
+        ((insert start (closureWords D m start)).card - 1) start {start}) :=
+    pathFrom_mono_dict closureWords_subset (optimal _ m start).1
+  exact eq_best_of_dominates hPath
+    (fun r hr => (optimal _ m start).2 r (pathFrom_closureWords hr))
+
+#print axioms best_closureWords_eq
+
 /-- Corps du programme (coquille IO autour du moteur prouvé et du
 noyau pur `precheck`/`loadPure`). -/
 def mainIO (args : List String) : IO Unit := do
