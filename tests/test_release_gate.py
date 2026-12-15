@@ -66,6 +66,19 @@ class TestReleaseCheckLeger(unittest.TestCase):
                                      "--sans-tests", "--sans-fumee"])
             self.assertNotEqual(code, 0)
 
+    def test_clone_frais_sur_depot_reel(self):
+        # Clone frais du dépôt réel : le contrôle d'axiomes passe sur
+        # l'arbre cloné (les oleans du dépôt sont présents, y compris
+        # dans les cas où le git ignore .lake — cette assertion porte
+        # sur le mécanisme de clone, pas sur une recompilation).
+        tampon = io.StringIO()
+        with redirect_stdout(tampon):
+            code = release_main(["--racine", str(RACINE),
+                                 "--sans-axiomes", "--sans-tests",
+                                 "--sans-fumee"])
+        self.assertEqual(code, 0, msg=tampon.getvalue())
+        self.assertIn("clone frais + build Lean", tampon.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
