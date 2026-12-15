@@ -40,6 +40,22 @@ class TestBudgetMoteur(unittest.TestCase):
         self.assertLess(duree, 60.0,
                         msg=f"moteur trop lent sur clôture : {duree:.1f}s")
 
+    def test_chargement_dictionnaire_complet(self):
+        # Phase 5 : le chargeur rapide (tri + déduplication, prouvé égal
+        # à loadPure dans Main.lean) charge D_2 complet (85 574 mots) en
+        # << 60 s ; un mot absent --strict sort en code 2 avant toute
+        # recherche, ce qui borne le test au chargement seul.
+        t0 = time.perf_counter()
+        r = subprocess.run([str(_moteur_reel()), "qzxwv", "--strict",
+                            "--dico", str(RACINE / "mots_fr.txt")],
+                           capture_output=True, text=True, encoding="utf-8",
+                           timeout=120)
+        duree = time.perf_counter() - t0
+        self.assertEqual(r.returncode, 2, msg=r.stderr)
+        self.assertIn("absent du dictionnaire", r.stderr)
+        self.assertLess(duree, 60.0,
+                        msg=f"chargement trop lent : {duree:.1f}s")
+
 
 if __name__ == "__main__":
     unittest.main()

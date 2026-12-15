@@ -33,9 +33,13 @@ Exécution :
     ./.lake/build/bin/mots_verifie chien --dico clotures/chien.txt
     ./.lake/build/bin/mots_verifie chien --dico ../mots_fr.txt --min 2
 
-Le dictionnaire complet fait 85 574 mots : le chargement dans un `Finset` est
-quadratique (~12 min). Pour un mot donné, passer la clôture atteignable
-(`python tools/closure.py`) donne le même optimum et s'exécute en millisecondes.
+Le dictionnaire complet fait 85 574 mots : le chargement est rapide
+(tri + déduplication consécutive, `loadFast`, prouvé égal aux
+insertions de référence `loadPure` ; mesuré ~0,4 s sur `D_2` complet).
+La recherche, elle, reste `best` sans mémoïsation : pour un mot donné,
+passer la clôture atteignable (66 mots pour `amuserais`,
+`python tools/closure.py`) donne le même optimum — théorème de
+clôture `best_closureWords_eq` ci-dessous — en quelques secondes.
 -/
 
 open Mots
@@ -137,13 +141,140 @@ theorem loadPure_subset_sigma (s : String) :
 #print axioms loadStep_subset_sigma
 #print axioms loadPure_subset_sigma
 
+/-- Mot issu d'une ligne du dictionnaire, en version `Option`
+(Phase 5) : `some` exactement quand `loadStep` insère un mot. -/
+def loadWordOfLine (line : String) : Option Word :=
+  if (decide (line.trimAscii.toString ≠ "") &&
+      isSigmaWord line.trimAscii.toString) then
+    some line.trimAscii.toString.toList
+  else none
+
+theorem mem_loadStep_iff {acc : Finset Word} {line : String} {w : Word} :
+    w ∈ loadStep acc line ↔ w ∈ acc ∨ loadWordOfLine line = some w := by
+  unfold loadStep loadWordOfLine
+  split_ifs with h
+  · simp only [Finset.mem_insert, Option.some.injEq]
+    exact ⟨fun hh => hh.elim (fun e => Or.inr e.symm) Or.inl,
+      fun hh => hh.elim Or.inr (fun e => Or.inl e.symm)⟩
+  · simp [h]
+
+theorem mem_foldl_loadStep {lines : List String} {acc : Finset Word}
+    {w : Word} :
+    w ∈ lines.foldl loadStep acc ↔
+      w ∈ acc ∨ ∃ line ∈ lines, loadWordOfLine line = some w := by
+  induction lines generalizing acc with
+  | nil => simp
+  | cons a lines ih =>
+      rw [List.foldl_cons, ih, mem_loadStep_iff]
+      constructor
+      · rintro ((hw | hw) | ⟨l, hl, hwl⟩)
+        · exact Or.inl hw
+        · exact Or.inr ⟨a, by simp, hw⟩
+        · exact Or.inr ⟨l, List.mem_cons_of_mem _ hl, hwl⟩
+      · rintro (hw | ⟨l, hl, hwl⟩)
+        · exact Or.inl (Or.inl hw)
+        · rw [List.mem_cons] at hl
+          cases hl with
+          | inl hl => exact Or.inl (Or.inr (hl ▸ hwl))
+          | inr hl => exact Or.inr ⟨l, hl, hwl⟩
+
+/-- Déduplication des éléments consécutivement égaux d'une liste de
+mots : linéaire, et suffisante après tri (les doublons deviennent
+adjacents). -/
+def dedupConsec : List Word → List Word
+  | [] => []
+  | [x] => [x]
+  | x :: y :: rest =>
+      if x = y then dedupConsec (y :: rest)
+      else x :: dedupConsec (y :: rest)
+
+theorem mem_dedupConsec {l : List Word} {w : Word} :
+    w ∈ dedupConsec l ↔ w ∈ l := by
+  induction l with
+  | nil => simp [dedupConsec]
+  | cons x l ih =>
+      cases l with
+      | nil => simp [dedupConsec]
+      | cons y rest =>
+          by_cases hxy : x = y
+          · subst hxy
+            simp [dedupConsec, ih]
+          · simp [dedupConsec, hxy, ih]
+
+/-- Après tri, la déduplication consécutive ne laisse aucun doublon :
+deux occurrences égales survivantes forceraient l'égalité de deux
+voisins distincts gardés. -/
+theorem nodup_dedupConsec_of_pairwise {l : List Word}
+    (h : l.Pairwise (· ≤ ·)) : (dedupConsec l).Nodup := by
+  induction l with
+  | nil => simp [dedupConsec]
+  | cons x l ih =>
+      cases l with
+      | nil => simp [dedupConsec]
+      | cons y rest =>
+          rw [List.pairwise_cons] at h
+          obtain ⟨hxle, hyl⟩ := h
+          by_cases hxy : x = y
+          · subst hxy
+            simpa [dedupConsec] using ih hyl
+          · have hpair : (y :: rest).Pairwise (· ≤ ·) := hyl
+            have hyl' : (y :: rest).Pairwise (· ≤ ·) := hyl
+            rw [List.pairwise_cons] at hyl'
+            obtain ⟨hyle, -⟩ := hyl'
+            simp only [dedupConsec, if_neg hxy]
+            rw [List.nodup_cons]
+            constructor
+            · intro hxmem
+              rw [mem_dedupConsec, List.mem_cons] at hxmem
+              cases hxmem with
+              | inl hEq => exact hxy hEq
+              | inr hxrest =>
+                  exact hxy (le_antisymm
+                    (hxle y (by simp)) (hyle x hxrest))
+            · exact ih hpair
+
+/-- **Chargeur rapide** (Phase 5) : les mots des lignes sont collectés
+en liste, triés (`mergeSort`), dédupliqués consécutivement, puis
+emballés en `Finset` avec la preuve `Nodup` ci-dessus — là où
+`loadPure` insère chaque mot dans le `Finset` (coût quadratique sur le
+dictionnaire complet). -/
+def loadFastWords (content : String) : List Word :=
+  dedupConsec
+    (((content.splitOn "\n").filterMap loadWordOfLine).mergeSort (· ≤ ·))
+
+def loadFast (content : String) : Finset Word :=
+  ⟨↑(loadFastWords content),
+    Multiset.coe_nodup.mpr
+      (nodup_dedupConsec_of_pairwise (List.pairwise_mergeSort' _ _))⟩
+
+theorem mem_loadFast {s : String} {w : Word} :
+    w ∈ loadFast s ↔
+      ∃ line ∈ s.splitOn "\n", loadWordOfLine line = some w := by
+  have hperm : w ∈
+        ((s.splitOn "\n").filterMap loadWordOfLine).mergeSort (· ≤ ·) ↔
+      w ∈ (s.splitOn "\n").filterMap loadWordOfLine :=
+    (List.mergeSort_perm _ _).mem_iff
+  simp [loadFast, loadFastWords, mem_dedupConsec, hperm,
+    List.mem_filterMap]
+
+/-- **Le chargeur rapide est prouvé égal au chargeur de référence**
+`loadPure` : même `Finset`, sans les insertions quadratiques. -/
+theorem loadFast_eq_loadPure (s : String) : loadFast s = loadPure s := by
+  ext w
+  simp [mem_loadFast, loadPure, mem_foldl_loadStep]
+
+#print axioms mem_dedupConsec
+#print axioms nodup_dedupConsec_of_pairwise
+#print axioms loadFast_eq_loadPure
+
 /-- Charge un dictionnaire (un mot par ligne) : lecture du fichier,
-puis le noyau pur `loadPure`. Les lignes vides et celles qui
+puis le noyau pur rapide `loadFast`, prouvé égal à `loadPure`
+(`loadFast_eq_loadPure`). Les lignes vides et celles qui
 contiennent un caractère hors `a-z` sont exclues (contrat §10.4 de la
 spécification) : le `Finset` obtenu est inclus dans `Σ*`. -/
 def loadDict (path : String) : IO (Finset Word) := do
   let content ← IO.FS.readFile path
-  return loadPure content
+  return loadFast content
 
 /-- Options de la ligne de commande. -/
 structure Options where
