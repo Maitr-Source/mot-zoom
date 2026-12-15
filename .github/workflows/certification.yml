@@ -53,6 +53,11 @@ jobs:
         run: lake exe cache get
       - name: Compiler la bibliothèque et l'exécutable
         working-directory: lean
+        # Horodatage déterministe du lien (lld) : sans variable, l'en-tête
+        # PE/ELF porte l'heure du lien et le binaire n'est pas reproductible
+        # (Phase 1, docs/reproductibilite.md).
+        env:
+          SOURCE_DATE_EPOCH: "0"
         run: |
           lake build
           lake build mots_verifie
